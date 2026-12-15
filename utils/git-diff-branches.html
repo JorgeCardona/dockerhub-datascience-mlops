@@ -1,0 +1,2572 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Git Branch Diff Console</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      background-color: #0d1117;
+      color: #c9d1d9;
+      font-family: 'Consolas', 'Courier New', monospace;
+      margin: 0;
+      padding: 20px;
+    }
+    .panel {
+      background: #161b22;
+      border: 1px solid #30363d;
+      padding: 18px;
+      border-radius: 8px;
+      margin-bottom: 20px;
+    }
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid #30363d;
+      margin-bottom: 16px;
+    }
+    .step-group {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+    .step-title {
+      font-size: 13px;
+      font-weight: bold;
+      color: #f0f6fc;
+      margin-bottom: 4px;
+    }
+    .step-hint {
+      font-size: 11px;
+      color: #8b949e;
+      margin-bottom: 8px;
+      line-height: 1.35;
+    }
+
+    .btn-folder {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: #1f6feb;
+      color: white;
+      border: none;
+      padding: 10px 16px;
+      border-radius: 5px;
+      cursor: pointer;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: bold;
+      user-select: none;
+    }
+    .btn-folder:hover { background: #388bfd; }
+
+    button.btn-compare {
+      background: #238636;
+      color: white;
+      border: none;
+      padding: 11px 20px;
+      border-radius: 5px;
+      cursor: pointer;
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: bold;
+    }
+    button.btn-compare:hover { background: #2ea043; }
+    button.btn-compare:disabled { background: #30363d; color: #8b949e; cursor: not-allowed; }
+
+    button.btn-export {
+      background: #8957e5;
+      color: white;
+      border: none;
+      padding: 11px 16px;
+      border-radius: 5px;
+      cursor: pointer;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: bold;
+    }
+    button.btn-export:hover { background: #a371f7; }
+    button.btn-export:disabled { background: #30363d; color: #8b949e; cursor: not-allowed; }
+
+    .top-right-controls {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-left: auto;
+      flex-wrap: wrap;
+    }
+    .lang-box {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #0d1117;
+      border: 1px solid #30363d;
+      padding: 6px 10px;
+      border-radius: 5px;
+      font-size: 12px;
+      font-weight: bold;
+      color: #c9d1d9;
+    }
+    .lang-box select {
+      width: auto;
+      padding: 4px 8px;
+      font-size: 12px;
+      background: #161b22;
+      color: #f0f6fc;
+      border: 1px solid #30363d;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+    .repo-badge {
+      background: #0d1117;
+      border: 1px solid #ff8c00;
+      color: #ff8c00;
+      padding: 8px 14px;
+      border-radius: 5px;
+      font-size: 13px;
+      font-weight: bold;
+    }
+    .repo-badge span { color: #f0f6fc; }
+
+    .grid-controls {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+    .card {
+      background: #0d1117;
+      border: 1px solid #30363d;
+      border-radius: 6px;
+      padding: 14px;
+    }
+    .card-header {
+      color: #ff8c00;
+      font-weight: bold;
+      font-size: 13px;
+      margin-bottom: 4px;
+      text-transform: uppercase;
+    }
+    .card-desc {
+      font-size: 11px;
+      color: #8b949e;
+      margin-bottom: 12px;
+      line-height: 1.4;
+    }
+    .field {
+      margin-bottom: 10px;
+    }
+    .field:last-child { margin-bottom: 0; }
+    .field label {
+      display: block;
+      font-size: 12px;
+      color: #c9d1d9;
+      margin-bottom: 4px;
+      font-weight: bold;
+    }
+    .field small {
+      display: block;
+      font-size: 11px;
+      color: #8b949e;
+      margin-top: 3px;
+    }
+
+    input, select {
+      width: 100%;
+      background: #161b22;
+      color: #f0f6fc;
+      border: 1px solid #30363d;
+      padding: 8px 10px;
+      border-radius: 4px;
+      font-family: inherit;
+      font-size: 13px;
+    }
+    input:focus, select:focus {
+      outline: none;
+      border-color: #ff8c00;
+    }
+    input:disabled, select:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    /* Desplegable personalizado con buscador de ramas */
+    .combo-wrapper {
+      position: relative;
+      width: 100%;
+    }
+    .combo-input { padding-right: 28px; }
+    .combo-arrow {
+      position: absolute;
+      right: 10px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: #8b949e;
+      pointer-events: none;
+      font-size: 11px;
+    }
+    .combo-dropdown {
+      display: none;
+      position: absolute;
+      top: calc(100% + 2px);
+      left: 0;
+      right: 0;
+      max-height: 230px;
+      overflow-y: auto;
+      background: #161b22;
+      border: 1px solid #ff8c00;
+      border-radius: 4px;
+      z-index: 9999;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.65);
+    }
+    .combo-dropdown.open { display: block; }
+    .combo-item {
+      padding: 7px 10px;
+      font-size: 12px;
+      color: #c9d1d9;
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid #21262d;
+    }
+    .combo-item:hover {
+      background: #1f6feb;
+      color: #ffffff;
+    }
+    .combo-tag {
+      font-size: 10px;
+      padding: 1px 5px;
+      border-radius: 3px;
+      background: #30363d;
+      color: #8b949e;
+    }
+    .combo-item:hover .combo-tag {
+      background: rgba(255,255,255,0.2);
+      color: #fff;
+    }
+    .combo-empty {
+      padding: 8px 10px;
+      font-size: 12px;
+      color: #8b949e;
+      font-style: italic;
+    }
+
+    .filters-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 14px;
+      padding-top: 14px;
+      border-top: 1px solid #30363d;
+      align-items: end;
+    }
+
+    /* Visor de comando sobre la barra de progreso */
+    .cmd-viewer {
+      margin-top: 14px;
+      background: #010409;
+      border: 1px solid #30363d;
+      border-left: 3px solid #58a6ff;
+      border-radius: 5px;
+      padding: 7px 12px;
+      font-family: 'Consolas', 'Courier New', monospace;
+      font-size: 12px;
+      color: #79c0ff;
+      overflow-x: auto;
+      white-space: nowrap;
+    }
+    .cmd-viewer-sub {
+      margin-top: 6px;
+      border-left-color: #3fb950;
+      color: #7ee787;
+    }
+    .stat-summary-box {
+      display: none;
+      margin-top: 8px;
+      background: #010409;
+      border: 1px solid #30363d;
+      border-left: 3px solid #3fb950;
+      border-radius: 5px;
+      padding: 8px 12px;
+      font-family: 'Consolas', 'Courier New', monospace;
+      font-size: 12px;
+      color: #c9d1d9;
+    }
+    .stat-summary-box.active { display: block; }
+    .stat-summary-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      cursor: pointer;
+      user-select: none;
+      color: #7ee787;
+      font-weight: bold;
+    }
+    .stat-summary-header:hover { color: #aff5b4; }
+    .stat-summary-box.collapsed .stat-summary-body { display: none; }
+    .stat-summary-body {
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 1px solid #21262d;
+      overflow-x: auto;
+      line-height: 1.45;
+      color: #c9d1d9;
+    }
+    .stat-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-family: 'Consolas', 'Courier New', monospace;
+      font-size: 12px;
+    }
+    .stat-table th {
+      text-align: left;
+      color: #8b949e;
+      border-bottom: 1px solid #30363d;
+      padding: 4px 10px 6px 4px;
+      font-weight: bold;
+    }
+    .stat-table td {
+      padding: 3px 10px 3px 4px;
+      border-bottom: 1px solid #161b22;
+      white-space: nowrap;
+    }
+    .stat-table tr:hover td {
+      background-color: #161b22;
+    }
+    .stat-num {
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+    .stat-footer {
+      margin-top: 8px;
+      padding-top: 6px;
+      border-top: 1px solid #30363d;
+      font-size: 12px;
+      color: #c9d1d9;
+    }
+
+    /* Barra de progreso en tiempo real */
+    .progress-container {
+      display: none;
+      margin-top: 8px;
+      background: #0d1117;
+      border: 1px solid #30363d;
+      border-radius: 5px;
+      padding: 10px 12px;
+    }
+    .progress-container.active { display: block; }
+    .progress-header {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      color: #c9d1d9;
+      margin-bottom: 6px;
+    }
+    .progress-pct { color: #ff8c00; font-weight: bold; }
+    .progress-track {
+      width: 100%;
+      height: 10px;
+      background: #161b22;
+      border-radius: 5px;
+      overflow: hidden;
+      border: 1px solid #30363d;
+    }
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #ff8c00, #ffa633);
+      transition: width 0.12s ease-out;
+    }
+
+    .status {
+      font-size: 13px;
+      color: #ff8c00;
+      margin-top: 12px;
+      padding: 8px 12px;
+      background: #0d1117;
+      border-left: 3px solid #ff8c00;
+      border-radius: 3px;
+    }
+
+    /* Estilos de salida estilo consola con separadores naranjas + Acordeón */
+    .file-block {
+      margin-bottom: 22px;
+      background: #010409;
+      padding: 12px 16px;
+      border-radius: 4px;
+      border: 1px solid #161b22;
+    }
+    .orange-bar {
+      color: #ff8c00;
+      font-weight: bold;
+      user-select: none;
+      overflow: hidden;
+      white-space: nowrap;
+    }
+    .file-header {
+      color: #f0f6fc;
+      margin: 4px 0;
+      cursor: pointer;
+      user-select: none;
+      transition: background-color 0.15s ease;
+      padding: 2px 4px;
+      border-radius: 3px;
+    }
+    .file-header:hover { background-color: #161b22; }
+    .file-title-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 2px 0;
+      gap: 12px;
+    }
+    .file-name-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .file-status-tag {
+      font-size: 11px;
+      padding: 1px 6px;
+      border-radius: 3px;
+      font-weight: bold;
+      text-transform: uppercase;
+    }
+    .status-added { background: rgba(46, 160, 67, 0.25); color: #3fb950; border: 1px solid rgba(63, 185, 80, 0.4); }
+    .status-deleted { background: rgba(248, 81, 73, 0.25); color: #f85149; border: 1px solid rgba(248, 81, 73, 0.4); }
+    .status-modified { background: rgba(210, 153, 34, 0.2); color: #d29922; border: 1px solid rgba(210, 153, 34, 0.4); }
+
+    .right-meta {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-shrink: 0;
+    }
+    .state-label {
+      color: #ff8c00;
+      font-size: 12px;
+      font-weight: bold;
+    }
+    .badge-stats {
+      font-size: 12px;
+      color: #8b949e;
+    }
+    .stat-add { color: #3fb950; margin-right: 6px; }
+    .stat-del { color: #f85149; }
+    .dash-line { color: #8b949e; overflow: hidden; white-space: nowrap; }
+
+    .commit-list {
+      margin: 8px 0 4px 0;
+      padding: 8px 12px;
+      background: #0d1117;
+      border-left: 3px solid #ff8c00;
+      font-size: 12px;
+      color: #c9d1d9;
+    }
+    .commit-list-title {
+      color: #8b949e;
+      margin-bottom: 4px;
+      font-weight: bold;
+    }
+    .commit-item {
+      margin: 3px 0;
+      line-height: 1.4;
+    }
+    .commit-hash {
+      color: #58a6ff;
+      margin-right: 6px;
+    }
+    mark.hl {
+      background-color: #ff8c00;
+      color: #0d1117;
+      font-weight: bold;
+      padding: 0 2px;
+      border-radius: 2px;
+      text-decoration: underline;
+    }
+
+    .file-block.collapsed .accordion-body { display: none; }
+
+    .file-toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin: 10px 0 6px 0;
+      padding: 6px 10px;
+      background: #0d1117;
+      border: 1px solid #21262d;
+      border-radius: 4px;
+      font-size: 12px;
+    }
+    .file-filter-btns {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .ft-btn {
+      background: #161b22;
+      color: #c9d1d9;
+      border: 1px solid #30363d;
+      padding: 4px 10px;
+      border-radius: 4px;
+      cursor: pointer;
+      font-family: inherit;
+      font-size: 11px;
+      font-weight: bold;
+    }
+    .ft-btn:hover {
+      border-color: #ff8c00;
+      color: #f0f6fc;
+    }
+    .ft-btn.active {
+      background: #ff8c00;
+      color: #0d1117;
+      border-color: #ff8c00;
+    }
+    .ft-btn.ctx-btn.active {
+      background: #1f6feb;
+      color: #ffffff;
+      border-color: #1f6feb;
+    }
+
+    .diff-content {
+      margin: 8px 0 12px 0;
+      white-space: pre;
+      overflow-x: auto;
+      font-size: 13px;
+      line-height: 1.45;
+    }
+    .diff-row {
+      display: flex;
+      align-items: stretch;
+      min-width: max-content;
+    }
+    .diff-row.hidden-by-filter {
+      display: none;
+    }
+    .line-nums {
+      display: inline-flex;
+      flex-shrink: 0;
+      user-select: none;
+      color: #6e7681;
+      background: rgba(22, 27, 34, 0.65);
+      border-right: 1px solid #21262d;
+      margin-right: 10px;
+      font-size: 12px;
+    }
+    .ln-old, .ln-new {
+      display: inline-block;
+      width: 48px;
+      text-align: right;
+      padding: 0 6px;
+    }
+    .ln-old {
+      border-right: 1px solid #21262d;
+    }
+    .line-code {
+      flex: 1;
+      padding-right: 10px;
+    }
+    .line-add { background-color: rgba(46, 160, 67, 0.2); color: #3fb950; }
+    .line-del { background-color: rgba(248, 81, 73, 0.2); color: #f85149; }
+    .line-ctx { color: #8b949e; }
+    .line-hunk {
+      background-color: rgba(56, 139, 253, 0.14);
+      color: #79c0ff;
+      font-weight: bold;
+    }
+  </style>
+  <script src="https://unpkg.com/diff@5.2.0/dist/diff.min.js"></script>
+</head>
+<body>
+
+  <div class="panel">
+    <!-- PASO 1: SELECCIÓN DE REPOSITORIO -->
+    <div class="top-bar">
+      <div class="step-group">
+        <div>
+          <div class="step-title" id="step1Title">1. Select project folder or repository container</div>
+          <div class="step-hint" id="step1Hint">Choose the root folder of your Git repository or a parent folder with multiple projects.</div>
+          <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
+            <button type="button" class="btn-folder" id="btnSelectRepo">📂 Browse Repository</button>
+            <input type="file" id="fallbackDirInput" webkitdirectory directory multiple style="display: none;">
+            
+            <div id="multiRepoContainer" style="display: none; min-width: 240px;">
+              <select id="repoSelector" title="Select sub-repository to analyze"></select>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="top-right-controls">
+        <div class="lang-box">
+          <label for="langSelector" id="langLabel" style="margin: 0; font-size: 12px; color: #c9d1d9;">Language</label>
+          <select id="langSelector" title="Language">
+            <option value="en" selected>English</option>
+            <option value="es">Español</option>
+          </select>
+        </div>
+        <div class="repo-badge">
+          📁 <span id="activeRepoLabel">Active repo</span>: <span id="activeRepoName">None selected</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- PASOS 2 Y 3: BASE Y COMPARE (ESTILO IMAGEN GITHUB) -->
+    <div style="display: flex; justify-content: space-between; align-items: center; margin: 4px 0 12px 0; padding-bottom: 8px; border-bottom: 1px solid #30363d;">
+      <div id="compareSectionHeader" style="font-size: 16px; font-weight: bold; color: #f0f6fc;">Compare changes</div>
+      <button type="button" id="btnSwapBranches" class="ft-btn" style="padding: 5px 12px; font-size: 12px;" title="Swap Base branch and Compare branch">⇄ Swap branches</button>
+    </div>
+    <div class="grid-controls">
+      <div class="card">
+        <div class="card-header" id="baseCardHeader">2. base</div>
+        <div class="card-desc" id="baseCardDesc">Base branch you are comparing against (e.g. <code>origin/development</code> or <code>main</code>).</div>
+        
+        <div class="field">
+          <label for="baseBranchType" id="baseBranchTypeLabel">Branch source:</label>
+          <select id="baseBranchType" disabled>
+            <option value="remote" selected>Remote Branch</option>
+            <option value="local">Local Branch</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="baseBranch" id="baseBranchLabel">Base branch Name:</label>
+          <div class="combo-wrapper" id="baseCombo">
+            <input type="text" class="combo-input" id="baseBranch" placeholder="Click to list or type to search..." autocomplete="off" disabled>
+            <span class="combo-arrow">▼</span>
+            <div class="combo-dropdown" id="baseDropdown"></div>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="baseBack" id="baseBackLabel">Commits back in base (0 = latest, 2 = 2 commits ago):</label>
+          <input type="number" id="baseBack" value="0" min="0" max="500" disabled>
+          <small id="baseBackSmall">Leave <b>0</b> to use the latest commit of this branch.</small>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header" id="compareCardHeader">3. compare &nbsp;← ...</div>
+        <div class="card-desc" id="compareCardDesc">Branch with your changes to compare against base (e.g. <code>HEAD</code> or your feature branch).</div>
+        
+        <div class="field">
+          <label for="targetBranchType" id="targetBranchTypeLabel">Branch source:</label>
+          <select id="targetBranchType" disabled>
+            <option value="remote" selected>Remote Branch</option>
+            <option value="local">Local Branch</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="targetBranch" id="targetBranchLabel">Compare branch Name:</label>
+          <div class="combo-wrapper" id="targetCombo">
+            <input type="text" class="combo-input" id="targetBranch" placeholder="Click to list or type to search..." autocomplete="off" disabled>
+            <span class="combo-arrow">▼</span>
+            <div class="combo-dropdown" id="targetDropdown"></div>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="targetBack" id="targetBackLabel">Commits back in compare (0 = latest, 2 = 2 commits ago):</label>
+          <input type="number" id="targetBack" value="0" min="0" max="500" disabled>
+          <small id="targetBackSmall">You can pick the same branch on both sides with different numbers to view history.</small>
+        </div>
+      </div>
+    </div>
+
+    <!-- FILTROS Y EJECUCIÓN -->
+    <div class="filters-row">
+      <div class="field">
+        <label for="contextLines" id="contextLinesLabel">Context lines (-U):</label>
+        <input type="number" id="contextLines" value="5" min="0" max="50">
+        <small id="contextLinesSmall">Unchanged lines shown above and below (default: 5).</small>
+      </div>
+
+      <div class="field">
+        <label for="fileFilter" id="fileFilterLabel">Filter by file name or extension:</label>
+        <input type="text" id="fileFilter" placeholder="e.g. .py, service.ts, controller..." disabled>
+        <small id="fileFilterSmall">Real-time suffix or partial match filter.</small>
+      </div>
+
+      <div class="field">
+        <label for="wordFilter" id="wordFilterLabel">Search word (in commits or code):</label>
+        <input type="text" id="wordFilter" placeholder="e.g. login, fix, function_name..." disabled>
+        <small id="wordFilterSmall">Highlights matches in orange inside commits or files.</small>
+      </div>
+
+      <div class="field">
+        <div style="display: flex; gap: 8px;">
+          <button type="button" class="btn-compare" id="btnCompare" disabled style="flex: 2;">▶ 4. Compare Branches</button>
+          <button type="button" class="btn-export" id="btnExportReport" disabled style="flex: 1;" title="Export current comparison report as standalone HTML">📥 Export Report</button>
+        </div>
+        <small id="btnCompareSmall" style="text-align: center;">Runs analysis between base and compare.</small>
+      </div>
+    </div>
+
+    <!-- VISOR DE COMANDO Y BARRA DE PROGRESO -->
+    <div class="cmd-viewer" id="cmdViewer">git diff -U5 &lt;base&gt;...&lt;compare&gt;</div>
+    <div class="cmd-viewer cmd-viewer-sub" id="cmdStatViewer">git diff --stat --summary &lt;base&gt;</div>
+
+    <div class="progress-container" id="progressContainer">
+      <div class="progress-header">
+        <span id="progressStage">Starting...</span>
+        <span class="progress-pct" id="progressPct">0%</span>
+      </div>
+      <div class="progress-track">
+        <div class="progress-fill" id="progressFill"></div>
+      </div>
+    </div>
+
+    <div class="status" id="statusMsg">Click "📂 Browse Repository" to select your Git project folder.</div>
+    <div class="stat-summary-box collapsed" id="statSummaryBox">
+      <div class="stat-summary-header" id="statSummaryHeader" title="Click to maximize or minimize --stat --summary">
+        <span id="statSummaryTitle">📋 Changed files summary (--stat --summary)</span>
+        <span class="state-label" id="statSummaryToggle">[▶ Maximize]</span>
+      </div>
+      <div class="stat-summary-body" id="statSummaryBody"></div>
+    </div>
+  </div>
+
+  <div id="consoleOutput"></div>
+
+  <script>
+    const i18n = {
+      en: {
+        htmlLang: 'en',
+        step1Title: '1. Select project folder or repository container',
+        step1Hint: 'Choose the root folder of your Git repository or a parent folder with multiple projects.',
+        btnSelectRepo: '📂 Browse Repository',
+        repoSelectorTitle: 'Select sub-repository to analyze',
+        langLabel: 'Language',
+        activeRepoLabel: 'Active repo',
+        noneSelected: 'None selected',
+        compareSectionHeader: 'Compare changes',
+        baseCardHeader: '2. Base branch',
+        baseCardDesc: 'Base branch you are comparing against (e.g. <code>origin/development</code> or <code>main</code>).',
+        baseBranchLabel: 'Base branch Name:',
+        baseBackLabel: 'Commits back in base branch (0 = latest, 2 = 2 commits ago):',
+        baseBackSmall: 'Leave <b>0</b> to use the latest commit of this branch.',
+        compareCardHeader: '3. Compare branch &nbsp;← ...',
+        compareCardDesc: 'Compare branch with your changes to compare against base (e.g. <code>HEAD</code> or your feature branch).',
+        targetBranchLabel: 'Compare branch Name:',
+        targetBackLabel: 'Commits back in compare branch (0 = latest, 2 = 2 commits ago):',
+        targetBackSmall: 'You can pick the same branch on both sides with different numbers to view history.',
+        branchPlaceholder: 'Click to list or type to search...',
+        noMatchingBranches: 'No matching branches',
+        contextLinesLabel: 'Context lines (-U):',
+        contextLinesSmall: 'Unchanged lines shown above and below (default: 5).',
+        fileFilterLabel: 'Filter by file name or extension:',
+        fileFilterPlaceholder: 'e.g. .py, service.ts, controller...',
+        fileFilterSmall: 'Real-time suffix or partial match filter.',
+        wordFilterLabel: 'Search word (in commits or code):',
+        wordFilterPlaceholder: 'e.g. login, fix, function_name...',
+        wordFilterSmall: 'Highlights matches in orange inside commits or files.',
+        btnCompare: '▶ 4. Compare Branches',
+        btnExportReport: '📥 Export Report',
+        btnExportReportTitle: 'Export comparison report as standalone HTML file',
+        reportExportedStatus: (fname) => `📥 Report exported: ${fname}`,
+        btnCompareSmall: 'Runs analysis between base branch and compare branch.',
+        initialStatus: 'Click "📂 Browse Repository" to select your Git project folder.',
+        repoReadyStatus: (name, count) => `✅ Repository "${name}" ready (${count} branches available). Select Base branch and Compare branch to compare.`,
+        noDiffsStatus: 'ℹ️ No code differences found between the selected points.',
+        showingStatus: (shown, total, rangeNote) => `✅ Showing ${shown} of ${total} file(s)${rangeNote}. Click on a file name to maximize or minimize.`,
+        filesChangedFooter: (count, ins, del) => `${count} file(s) changed, <span class="stat-add">${ins} insertion(s)(+)</span>, <span class="stat-del">${del} deletion(s)(-)</span>`,
+        statSummaryTitle: '📋 Changed files summary (--stat --summary)',
+        statSummaryHeaderTitle: 'Click to maximize or minimize --stat --summary',
+        maximize: '[▶ Maximize]',
+        minimize: '[▼ Minimize]',
+        swapBranches: '⇄ Swap branches',
+        viewAll: 'View All',
+        contextBtn: 'Context',
+        contextBtnTitle: 'Toggle unchanged context lines',
+        updatedBtn: 'Updated',
+        addedBtn: 'Added',
+        deletedBtn: 'Deleted',
+        badgeAdded: 'Created',
+        badgeDeleted: 'Deleted',
+        badgeModified: 'Modified',
+        commitsInFile: 'Commits in this file:',
+        fileHeaderTitle: 'Click to maximize or minimize'
+      },
+      es: {
+        htmlLang: 'es',
+        step1Title: '1. Selecciona la carpeta del proyecto o contenedor de repositorios',
+        step1Hint: 'Elige la carpeta raíz de tu repositorio Git o una carpeta padre con varios proyectos.',
+        btnSelectRepo: '📂 Explorar Repositorio',
+        repoSelectorTitle: 'Selecciona el sub-repositorio a analizar',
+        langLabel: 'Language',
+        activeRepoLabel: 'Repo activo',
+        noneSelected: 'Ninguno seleccionado',
+        compareSectionHeader: 'Compare changes',
+        baseCardHeader: '2. Base branch',
+        baseCardDesc: 'Rama base contra la cual comparas (ej. <code>origin/development</code> o <code>main</code>).',
+        baseBranchLabel: 'Base branch Name:',
+        baseBackLabel: 'Commits atrás en base branch (0 = último, 2 = hace 2 commits):',
+        baseBackSmall: 'Deja <b>0</b> para usar el commit más reciente de esta rama.',
+        compareCardHeader: '3. Compare branch &nbsp;← ...',
+        compareCardDesc: 'Rama de comparación con tus cambios contra base (ej. <code>HEAD</code> o tu rama de trabajo).',
+        targetBranchLabel: 'Compare branch Name:',
+        targetBackLabel: 'Commits atrás en compare branch (0 = último, 2 = hace 2 commits):',
+        targetBackSmall: 'Puedes elegir la misma rama en ambos lados con distinto número para ver historial.',
+        branchPlaceholder: 'Haz clic para listar o escribe para buscar...',
+        noMatchingBranches: 'No hay ramas que coincidan',
+        contextLinesLabel: 'Líneas de contexto (-U):',
+        contextLinesSmall: 'Líneas sin cambios visibles arriba y abajo (defecto: 5).',
+        fileFilterLabel: 'Filtrar por nombre o extensión de archivo:',
+        fileFilterPlaceholder: 'ej. .py, service.ts, controller...',
+        fileFilterSmall: 'Filtra en tiempo real de derecha a izquierda o parcial.',
+        wordFilterLabel: 'Buscar palabra (en commits o código):',
+        wordFilterPlaceholder: 'ej. login, fix, nombre_funcion...',
+        wordFilterSmall: 'Resalta en naranja coincidencias en commits o archivos.',
+        btnCompare: '▶ 4. Comparar Ramas',
+        btnExportReport: '📥 Exportar Reporte',
+        btnExportReportTitle: 'Exportar reporte de la comparación como archivo HTML autocontenido',
+        reportExportedStatus: (fname) => `📥 Reporte exportado: ${fname}`,
+        btnCompareSmall: 'Ejecuta el análisis entre base branch y compare branch.',
+        initialStatus: 'Haz clic en "📂 Explorar Repositorio" para seleccionar la carpeta de tu proyecto Git.',
+        repoReadyStatus: (name, count) => `✅ Repositorio "${name}" listo (${count} ramas disponibles). Selecciona Base branch y Compare branch para comparar.`,
+        noDiffsStatus: 'ℹ️ No hay diferencias de código entre los puntos seleccionados.',
+        showingStatus: (shown, total, rangeNote) => `✅ Mostrando ${shown} de ${total} archivo(s)${rangeNote}. Haz clic sobre el nombre de un archivo para maximizar o minimizar.`,
+        filesChangedFooter: (count, ins, del) => `${count} archivo(s) cambiado(s), <span class="stat-add">${ins} inserción(es)(+)</span>, <span class="stat-del">${del} eliminación(es)(-)</span>`,
+        statSummaryTitle: '📋 Resumen de archivos modificados (--stat --summary)',
+        statSummaryHeaderTitle: 'Haz clic para maximizar o minimizar el resumen --stat --summary',
+        maximize: '[▶ Maximizar]',
+        minimize: '[▼ Minimizar]',
+        swapBranches: '⇄ Invertir ramas',
+        viewAll: 'Ver Todo',
+        contextBtn: 'Contexto',
+        contextBtnTitle: 'Activa o desactiva las líneas de contexto sin cambios',
+        updatedBtn: 'Actualizado',
+        addedBtn: 'Adicionado',
+        deletedBtn: 'Eliminado',
+        badgeAdded: 'Creado',
+        badgeDeleted: 'Eliminado',
+        badgeModified: 'Modificado',
+        commitsInFile: 'Commits en este archivo:',
+        fileHeaderTitle: 'Haz clic para maximizar o minimizar'
+      }
+    };
+
+    let currentLang = 'en';
+    function t(key) {
+      return (i18n[currentLang] && i18n[currentLang][key]) || i18n.en[key] || key;
+    }
+
+    function applyLanguage(lang) {
+      currentLang = i18n[lang] ? lang : 'en';
+      document.documentElement.lang = t('htmlLang');
+      document.getElementById('step1Title').innerHTML = t('step1Title');
+      document.getElementById('step1Hint').innerHTML = t('step1Hint');
+      document.getElementById('btnSelectRepo').innerHTML = t('btnSelectRepo');
+      document.getElementById('repoSelector').title = t('repoSelectorTitle');
+      document.getElementById('langLabel').innerHTML = t('langLabel');
+      document.getElementById('activeRepoLabel').innerHTML = t('activeRepoLabel');
+      document.getElementById('compareSectionHeader').innerHTML = t('compareSectionHeader');
+      document.getElementById('btnSwapBranches').innerHTML = t('swapBranches');
+      if (!activeRepoSource) {
+        document.getElementById('activeRepoName').textContent = t('noneSelected');
+        statusMsg.textContent = t('initialStatus');
+      } else if (lastComparedFiles.length === 0) {
+        statusMsg.textContent = t('repoReadyStatus')(activeRepoSource.name, allBranchItems.length);
+      }
+      document.getElementById('baseCardHeader').innerHTML = t('baseCardHeader');
+      document.getElementById('baseCardDesc').innerHTML = t('baseCardDesc');
+      document.getElementById('baseBranchLabel').innerHTML = t('baseBranchLabel');
+      document.getElementById('baseBranch').placeholder = t('branchPlaceholder');
+      document.getElementById('baseBackLabel').innerHTML = t('baseBackLabel');
+      document.getElementById('baseBackSmall').innerHTML = t('baseBackSmall');
+
+      document.getElementById('compareCardHeader').innerHTML = t('compareCardHeader');
+      document.getElementById('compareCardDesc').innerHTML = t('compareCardDesc');
+      document.getElementById('targetBranchLabel').innerHTML = t('targetBranchLabel');
+      document.getElementById('targetBranch').placeholder = t('branchPlaceholder');
+      document.getElementById('targetBackLabel').innerHTML = t('targetBackLabel');
+      document.getElementById('targetBackSmall').innerHTML = t('targetBackSmall');
+
+      document.getElementById('contextLinesLabel').innerHTML = t('contextLinesLabel');
+      document.getElementById('contextLinesSmall').innerHTML = t('contextLinesSmall');
+      document.getElementById('fileFilterLabel').innerHTML = t('fileFilterLabel');
+      document.getElementById('fileFilter').placeholder = t('fileFilterPlaceholder');
+      document.getElementById('fileFilterSmall').innerHTML = t('fileFilterSmall');
+      document.getElementById('wordFilterLabel').innerHTML = t('wordFilterLabel');
+      document.getElementById('wordFilter').placeholder = t('wordFilterPlaceholder');
+      document.getElementById('wordFilterSmall').innerHTML = t('wordFilterSmall');
+      document.getElementById('btnCompare').innerHTML = t('btnCompare');
+      document.getElementById('btnExportReport').innerHTML = t('btnExportReport');
+      document.getElementById('btnExportReport').title = t('btnExportReportTitle');
+      document.getElementById('btnCompareSmall').innerHTML = t('btnCompareSmall');
+
+      document.getElementById('statSummaryTitle').innerHTML = t('statSummaryTitle');
+      document.getElementById('statSummaryHeader').title = t('statSummaryHeaderTitle');
+      const statCollapsed = document.getElementById('statSummaryBox').classList.contains('collapsed');
+      document.getElementById('statSummaryToggle').textContent = statCollapsed ? t('maximize') : t('minimize');
+
+      if (lastComparedFiles.length > 0) {
+        applyFiltersAndRender();
+      }
+    }
+
+    const statusMsg = document.getElementById('statusMsg');
+    const baseTypeSelect = document.getElementById('baseBranchType');
+    const targetTypeSelect = document.getElementById('targetBranchType');
+    const baseInput = document.getElementById('baseBranch');
+    const targetInput = document.getElementById('targetBranch');
+    const baseDropdown = document.getElementById('baseDropdown');
+    const targetDropdown = document.getElementById('targetDropdown');
+    const baseBackInput = document.getElementById('baseBack');
+    const targetBackInput = document.getElementById('targetBack');
+    const contextLinesInput = document.getElementById('contextLines');
+    const fileFilterInput = document.getElementById('fileFilter');
+    const wordFilterInput = document.getElementById('wordFilter');
+    const btnCompare = document.getElementById('btnCompare');
+    const btnExportReport = document.getElementById('btnExportReport');
+    const btnSelectRepo = document.getElementById('btnSelectRepo');
+    const fallbackDirInput = document.getElementById('fallbackDirInput');
+    const outputDiv = document.getElementById('consoleOutput');
+    const multiRepoContainer = document.getElementById('multiRepoContainer');
+    const repoSelector = document.getElementById('repoSelector');
+    const activeRepoName = document.getElementById('activeRepoName');
+    const cmdViewer = document.getElementById('cmdViewer');
+    const cmdStatViewer = document.getElementById('cmdStatViewer');
+    const statSummaryBox = document.getElementById('statSummaryBox');
+    const statSummaryHeader = document.getElementById('statSummaryHeader');
+    const statSummaryToggle = document.getElementById('statSummaryToggle');
+    const statSummaryBody = document.getElementById('statSummaryBody');
+
+    statSummaryHeader.addEventListener('click', () => {
+      const isCollapsed = statSummaryBox.classList.toggle('collapsed');
+      statSummaryToggle.textContent = isCollapsed ? '[▶ Maximizar]' : '[▼ Minimizar]';
+    });
+
+    const progressContainer = document.getElementById('progressContainer');
+    const progressStage = document.getElementById('progressStage');
+    const progressPct = document.getElementById('progressPct');
+    const progressFill = document.getElementById('progressFill');
+
+    let activeRepoSource = null;
+    let detectedRepos = [];
+    let refsMap = {};
+    let allBranchItems = [];
+    let packIndexes = [];
+    let lastComparedFiles = [];
+
+    // CACHÉS EN MEMORIA PARA MÁXIMA VELOCIDAD
+    const objectCache = new Map();
+    const commitCache = new Map();
+    const rawTreeCache = new Map();
+
+    const yieldUI = () => new Promise(resolve => setTimeout(resolve, 0));
+
+    function formatGitCmd(context, baseLabel, targetLabel, sameBranch, useTwoDots = false) {
+      if (sameBranch) {
+        return `git diff -U${context} ${baseLabel}..${targetLabel}`;
+      }
+      const sep = useTwoDots ? '..' : '...';
+      return `git checkout ${baseLabel}; git diff -U${context} ${baseLabel}${sep}${targetLabel}`;
+    }
+
+    function formatStatCmd(baseLabel, targetLabel, sameBranch, useTwoDots = false) {
+      if (sameBranch) {
+        return `git diff --stat --summary ${baseLabel}..${targetLabel}`;
+      }
+      const sep = useTwoDots ? '..' : '...';
+      return `git diff --stat --summary ${baseLabel}${sep}${targetLabel}`;
+    }
+
+    function updateCommandViewer() {
+      const baseName = baseInput.value.trim() || '<RamaBase>';
+      const targetName = targetInput.value.trim() || '<RamaNueva>';
+      const baseBack = Math.max(0, parseInt(baseBackInput.value, 10) || 0);
+      const targetBack = Math.max(0, parseInt(targetBackInput.value, 10) || 0);
+      const context = Math.max(0, parseInt(contextLinesInput.value, 10) || 5);
+
+      const baseLabel = baseBack > 0 ? `${baseName}~${baseBack}` : baseName;
+      const targetLabel = targetBack > 0 ? `${targetName}~${targetBack}` : targetName;
+      const sameBranch = (baseName !== '<RamaBase>' && targetName !== '<RamaNueva>' && baseName === targetName);
+
+      cmdViewer.textContent = formatGitCmd(context, baseLabel, targetLabel, sameBranch, false);
+      cmdStatViewer.textContent = formatStatCmd(baseLabel, targetLabel, sameBranch, false);
+    }
+
+    baseTypeSelect.addEventListener('change', () => {
+      baseInput.value = '';
+      updateCommandViewer();
+    });
+    targetTypeSelect.addEventListener('change', () => {
+      targetInput.value = '';
+      updateCommandViewer();
+    });
+    baseInput.addEventListener('input', updateCommandViewer);
+    targetInput.addEventListener('input', updateCommandViewer);
+    baseBackInput.addEventListener('input', updateCommandViewer);
+    targetBackInput.addEventListener('input', updateCommandViewer);
+    contextLinesInput.addEventListener('input', updateCommandViewer);
+
+    function updateProgress(pct, label) {
+      progressContainer.classList.add('active');
+      const clamped = Math.min(100, Math.max(0, Math.round(pct)));
+      progressPct.textContent = `${clamped}%`;
+      progressFill.style.width = `${clamped}%`;
+      if (label) progressStage.textContent = label;
+    }
+
+    function hideProgress() {
+      progressContainer.classList.remove('active');
+    }
+
+    fileFilterInput.addEventListener('input', () => applyFiltersAndRender());
+    wordFilterInput.addEventListener('input', () => applyFiltersAndRender());
+
+    // =========================================================================
+    // DESPLEGABLE PERSONALIZADO CON BUSCADOR DE RAMAS
+    // =========================================================================
+    function getBranchesBySource(sourceMode) {
+      const targetType = sourceMode === 'local' ? 'local' : 'remota';
+      return allBranchItems.filter(b => b.type === targetType);
+    }
+
+    function setupBranchCombo(inputEl, dropdownEl, typeSelectEl) {
+      let activeIdx = -1;
+
+      function getSelectableItems() {
+        return Array.from(dropdownEl.querySelectorAll('.combo-item'));
+      }
+
+      function highlightActiveItem(items) {
+        items.forEach((el, idx) => {
+          const selected = idx === activeIdx;
+          el.style.background = selected ? '#1f6feb' : '';
+          el.style.color = selected ? '#ffffff' : '';
+          const tag = el.querySelector('.combo-tag');
+          if (tag) {
+            tag.style.background = selected ? 'rgba(255,255,255,0.2)' : '';
+            tag.style.color = selected ? '#fff' : '';
+          }
+          if (selected) {
+            el.scrollIntoView({ block: 'nearest' });
+          }
+        });
+      }
+
+      function renderOptions(filterQuery = '') {
+        dropdownEl.innerHTML = '';
+        activeIdx = -1;
+        const sourceList = getBranchesBySource(typeSelectEl ? typeSelectEl.value : 'remote');
+        const q = filterQuery.trim().toLowerCase();
+        const filtered = q
+          ? sourceList.filter(b => b.name.toLowerCase().includes(q))
+          : sourceList;
+
+        if (filtered.length === 0) {
+          dropdownEl.innerHTML = `<div class="combo-empty">${escapeHtml(t('noMatchingBranches'))}</div>`;
+          return;
+        }
+
+        const fragment = document.createDocumentFragment();
+        const maxRender = 300;
+        filtered.slice(0, maxRender).forEach((item, idx) => {
+          const div = document.createElement('div');
+          div.className = 'combo-item';
+          div.dataset.branchName = item.name;
+          div.innerHTML = `<span>${escapeHtml(item.name)}</span><span class="combo-tag">${item.type}</span>`;
+          div.addEventListener('mousedown', (e) => {
+            e.preventDefault();
+            inputEl.value = item.name;
+            dropdownEl.classList.remove('open');
+            activeIdx = -1;
+            updateCommandViewer();
+          });
+          div.addEventListener('mouseenter', () => {
+            const selectable = getSelectableItems();
+            activeIdx = idx;
+            highlightActiveItem(selectable);
+          });
+          fragment.appendChild(div);
+        });
+
+        if (filtered.length > maxRender) {
+          const moreDiv = document.createElement('div');
+          moreDiv.className = 'combo-empty';
+          moreDiv.textContent = `Mostrando ${maxRender} de ${filtered.length} ramas. Escribe para filtrar...`;
+          fragment.appendChild(moreDiv);
+        }
+
+        dropdownEl.appendChild(fragment);
+      }
+
+      inputEl.addEventListener('focus', () => {
+        if (inputEl.disabled) return;
+        renderOptions(inputEl.value);
+        dropdownEl.classList.add('open');
+      });
+
+      inputEl.addEventListener('click', () => {
+        if (inputEl.disabled) return;
+        renderOptions(inputEl.value);
+        dropdownEl.classList.add('open');
+      });
+
+      inputEl.addEventListener('input', () => {
+        renderOptions(inputEl.value);
+        dropdownEl.classList.add('open');
+      });
+
+      inputEl.addEventListener('keydown', (e) => {
+        if (inputEl.disabled) return;
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+          if (!dropdownEl.classList.contains('open')) {
+            renderOptions(inputEl.value);
+            dropdownEl.classList.add('open');
+          }
+          const items = getSelectableItems();
+          if (items.length === 0) return;
+          e.preventDefault();
+          if (e.key === 'ArrowDown') {
+            activeIdx = (activeIdx + 1) % items.length;
+          } else {
+            activeIdx = activeIdx <= 0 ? items.length - 1 : activeIdx - 1;
+          }
+          highlightActiveItem(items);
+        } else if (e.key === 'Enter' && dropdownEl.classList.contains('open')) {
+          const items = getSelectableItems();
+          if (activeIdx >= 0 && activeIdx < items.length) {
+            e.preventDefault();
+            inputEl.value = items[activeIdx].dataset.branchName || '';
+            dropdownEl.classList.remove('open');
+            activeIdx = -1;
+            updateCommandViewer();
+          }
+        } else if (e.key === 'Escape') {
+          dropdownEl.classList.remove('open');
+          activeIdx = -1;
+        }
+      });
+
+      inputEl.addEventListener('blur', () => {
+        setTimeout(() => {
+          dropdownEl.classList.remove('open');
+          activeIdx = -1;
+        }, 150);
+      });
+    }
+
+    setupBranchCombo(baseInput, baseDropdown, baseTypeSelect);
+    setupBranchCombo(targetInput, targetDropdown, targetTypeSelect);
+
+    // =========================================================================
+    // CAPA DE LECTURA NATIVA (.git)
+    // =========================================================================
+    async function inflateZlib(uint8Array) {
+      const ds = new DecompressionStream('deflate');
+      const writer = ds.writable.getWriter();
+      writer.write(uint8Array);
+      writer.close();
+      const response = new Response(ds.readable);
+      const buffer = await response.arrayBuffer();
+      return new Uint8Array(buffer);
+    }
+
+    async function readRepoText(relPath) {
+      if (activeRepoSource.type === 'fs') {
+        const parts = relPath.split('/').filter(Boolean);
+        let curr = activeRepoSource.gitDirHandle;
+        for (let i = 0; i < parts.length; i++) {
+          if (i === parts.length - 1) {
+            const fh = await curr.getFileHandle(parts[i]);
+            return await (await fh.getFile()).text();
+          }
+          curr = await curr.getDirectoryHandle(parts[i]);
+        }
+      } else {
+        const file = activeRepoSource.fileMap.get(relPath);
+        if (!file) throw new Error('ENOENT: ' + relPath);
+        return await file.text();
+      }
+    }
+
+    async function readRepoBytes(relPath) {
+      if (activeRepoSource.type === 'fs') {
+        const parts = relPath.split('/').filter(Boolean);
+        let curr = activeRepoSource.gitDirHandle;
+        for (let i = 0; i < parts.length; i++) {
+          if (i === parts.length - 1) {
+            const fh = await curr.getFileHandle(parts[i]);
+            return new Uint8Array(await (await fh.getFile()).arrayBuffer());
+          }
+          curr = await curr.getDirectoryHandle(parts[i]);
+        }
+      } else {
+        const file = activeRepoSource.fileMap.get(relPath);
+        if (!file) throw new Error('ENOENT: ' + relPath);
+        return new Uint8Array(await file.arrayBuffer());
+      }
+    }
+
+    async function loadAllRefs() {
+      const refs = {};
+      try {
+        const packed = await readRepoText('packed-refs');
+        for (const line of packed.split(/\r?\n/)) {
+          if (!line || line.startsWith('#') || line.startsWith('^')) continue;
+          const [oid, refName] = line.trim().split(/\s+/);
+          if (oid && refName) refs[refName] = oid;
+        }
+      } catch (e) {}
+
+      if (activeRepoSource.type === 'fs') {
+        async function walkRefsDir(dirHandle, prefix) {
+          for await (const [name, handle] of dirHandle.entries()) {
+            const fullName = prefix ? `${prefix}/${name}` : name;
+            if (handle.kind === 'directory') {
+              await walkRefsDir(handle, fullName);
+            } else {
+              const txt = (await (await handle.getFile()).text()).trim();
+              if (/^[0-9a-f]{40}$/i.test(txt)) refs[fullName] = txt;
+            }
+          }
+        }
+        try {
+          const refsDir = await activeRepoSource.gitDirHandle.getDirectoryHandle('refs');
+          await walkRefsDir(refsDir, 'refs');
+        } catch (e) {}
+      } else {
+        for (const [relPath, file] of activeRepoSource.fileMap.entries()) {
+          if (relPath.startsWith('refs/')) {
+            const txt = (await file.text()).trim();
+            if (/^[0-9a-f]{40}$/i.test(txt)) refs[relPath] = txt;
+          }
+        }
+      }
+
+      const headTxt = (await readRepoText('HEAD')).trim();
+      if (headTxt.startsWith('ref:')) {
+        const targetRef = headTxt.replace('ref:', '').trim();
+        refs['HEAD'] = refs[targetRef] || targetRef;
+      } else {
+        refs['HEAD'] = headTxt;
+      }
+      return refs;
+    }
+
+    async function loadPackfiles() {
+      const packs = [];
+      if (activeRepoSource.type === 'fs') {
+        try {
+          const objectsDir = await activeRepoSource.gitDirHandle.getDirectoryHandle('objects');
+          const packDir = await objectsDir.getDirectoryHandle('pack');
+          const files = {};
+          for await (const [name, handle] of packDir.entries()) files[name] = handle;
+          for (const name of Object.keys(files)) {
+            if (name.endsWith('.idx')) {
+              const baseName = name.slice(0, -4);
+              if (files[baseName + '.pack']) {
+                const idxBuf = new Uint8Array(await (await files[name].getFile()).arrayBuffer());
+                const packFile = await files[baseName + '.pack'].getFile();
+                const parsed = parseIdx(idxBuf);
+                if (parsed) packs.push({ idx: parsed.map, sortedOffsets: parsed.sortedOffsets, packFile });
+              }
+            }
+          }
+        } catch (e) {}
+      } else {
+        const packEntries = {};
+        for (const [relPath, file] of activeRepoSource.fileMap.entries()) {
+          if (relPath.startsWith('objects/pack/')) {
+            const fname = relPath.slice('objects/pack/'.length);
+            packEntries[fname] = file;
+          }
+        }
+        for (const name of Object.keys(packEntries)) {
+          if (name.endsWith('.idx')) {
+            const baseName = name.slice(0, -4);
+            if (packEntries[baseName + '.pack']) {
+              const idxBuf = new Uint8Array(await packEntries[name].arrayBuffer());
+              const packFile = packEntries[baseName + '.pack'];
+              const parsed = parseIdx(idxBuf);
+              if (parsed) packs.push({ idx: parsed.map, sortedOffsets: parsed.sortedOffsets, packFile });
+            }
+          }
+        }
+      }
+      return packs;
+    }
+
+    function parseIdx(buf) {
+      const view = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
+      if (view.getUint32(0) !== 0xff744f63) return null;
+      const fanoutOffset = 8;
+      const count = view.getUint32(fanoutOffset + 255 * 4);
+      const namesOffset = fanoutOffset + 256 * 4;
+      const crcOffset = namesOffset + count * 20;
+      const offsetsOffset = crcOffset + count * 4;
+      const largeOffsetsOffset = offsetsOffset + count * 4;
+
+      const map = new Map();
+      const offsetsList = [];
+
+      for (let i = 0; i < count; i++) {
+        let hex = '';
+        for (let b = 0; b < 20; b++) hex += buf[namesOffset + i * 20 + b].toString(16).padStart(2, '0');
+        let off = view.getUint32(offsetsOffset + i * 4);
+        if (off & 0x80000000) {
+          const largeIdx = off & 0x7fffffff;
+          off = Number(view.getBigUint64(largeOffsetsOffset + largeIdx * 8));
+        }
+        map.set(hex, off);
+        offsetsList.push(off);
+      }
+      offsetsList.sort((a, b) => a - b);
+      return { map, sortedOffsets: offsetsList };
+    }
+
+    function findNextOffset(sortedOffsets, currentOffset, packSize) {
+      let lo = 0, hi = sortedOffsets.length - 1;
+      while (lo <= hi) {
+        const mid = (lo + hi) >> 1;
+        if (sortedOffsets[mid] <= currentOffset) lo = mid + 1;
+        else hi = mid - 1;
+      }
+      return lo < sortedOffsets.length ? sortedOffsets[lo] : packSize - 20;
+    }
+
+    async function readGitObject(oid) {
+      if (objectCache.has(oid)) return objectCache.get(oid);
+
+      let result = null;
+      try {
+        const path = `objects/${oid.slice(0, 2)}/${oid.slice(2)}`;
+        const compressed = await readRepoBytes(path);
+        const inflated = await inflateZlib(compressed);
+        const nullIdx = inflated.indexOf(0);
+        const header = new TextDecoder().decode(inflated.slice(0, nullIdx));
+        const [type] = header.split(' ');
+        const data = inflated.slice(nullIdx + 1);
+        result = { type, data };
+      } catch (e) {}
+
+      if (!result) {
+        for (const pack of packIndexes) {
+          if (pack.idx.has(oid)) {
+            result = await readFromPack(pack, pack.idx.get(oid));
+            break;
+          }
+        }
+      }
+
+      if (!result) throw new Error(`Objeto Git no encontrado: ${oid}`);
+
+      // Cachear commits y árboles en memoria para no volver a descomprimirlos
+      if (result.type !== 'blob' || result.data.length < 250000) {
+        objectCache.set(oid, result);
+      }
+      return result;
+    }
+
+    async function readFromPack(pack, offset) {
+      const nextOffset = findNextOffset(pack.sortedOffsets, offset, pack.packFile.size);
+      const slice = pack.packFile.slice(offset, nextOffset);
+      const buf = new Uint8Array(await slice.arrayBuffer());
+
+      let pos = 0;
+      let c = buf[pos++];
+      const typeId = (c >> 4) & 7;
+      let size = c & 15;
+      let shift = 4;
+      while (c & 0x80) {
+        c = buf[pos++];
+        size |= (c & 0x7f) << shift;
+        shift += 7;
+      }
+
+      const typeMap = { 1: 'commit', 2: 'tree', 3: 'blob', 4: 'tag' };
+
+      if (typeId >= 1 && typeId <= 4) {
+        const inflated = await inflateZlib(buf.slice(pos));
+        return { type: typeMap[typeId], data: inflated.slice(0, size) };
+      } else if (typeId === 6) {
+        c = buf[pos++];
+        let negOffset = c & 0x7f;
+        while (c & 0x80) {
+          c = buf[pos++];
+          negOffset = ((negOffset + 1) << 7) | (c & 0x7f);
+        }
+        const delta = await inflateZlib(buf.slice(pos));
+        const base = await readFromPack(pack, offset - negOffset);
+        return { type: base.type, data: applyDelta(base.data, delta) };
+      } else if (typeId === 7) {
+        let baseOid = '';
+        for (let i = 0; i < 20; i++) baseOid += buf[pos++].toString(16).padStart(2, '0');
+        const delta = await inflateZlib(buf.slice(pos));
+        const base = await readGitObject(baseOid);
+        return { type: base.type, data: applyDelta(base.data, delta) };
+      }
+      throw new Error('Tipo de objeto pack no soportado: ' + typeId);
+    }
+
+    function applyDelta(base, delta) {
+      let pos = 0;
+      function readVarInt() {
+        let res = 0, shift = 0, b;
+        do {
+          b = delta[pos++];
+          res |= (b & 0x7f) << shift;
+          shift += 7;
+        } while (b & 0x80);
+        return res;
+      }
+      readVarInt();
+      const targetSize = readVarInt();
+      const out = new Uint8Array(targetSize);
+      let outPos = 0;
+
+      while (pos < delta.length) {
+        const cmd = delta[pos++];
+        if (cmd & 0x80) {
+          let cpOff = 0, cpSize = 0;
+          if (cmd & 0x01) cpOff |= delta[pos++];
+          if (cmd & 0x02) cpOff |= delta[pos++] << 8;
+          if (cmd & 0x04) cpOff |= delta[pos++] << 16;
+          if (cmd & 0x08) cpOff |= delta[pos++] << 24;
+          if (cmd & 0x10) cpSize |= delta[pos++];
+          if (cmd & 0x20) cpSize |= delta[pos++] << 8;
+          if (cmd & 0x40) cpSize |= delta[pos++] << 16;
+          if (cpSize === 0) cpSize = 0x10000;
+          out.set(base.subarray(cpOff, cpOff + cpSize), outPos);
+          outPos += cpSize;
+        } else if (cmd > 0) {
+          out.set(delta.subarray(pos, pos + cmd), outPos);
+          pos += cmd;
+          outPos += cmd;
+        }
+      }
+      return out;
+    }
+
+    async function getCommitInfo(commitOid) {
+      if (commitCache.has(commitOid)) return commitCache.get(commitOid);
+
+      let obj = await readGitObject(commitOid);
+      if (obj.type === 'tag') {
+        const tagText = new TextDecoder().decode(obj.data);
+        const match = tagText.match(/^object ([0-9a-f]{40})/m);
+        if (match) obj = await readGitObject(match[1]);
+      }
+      const text = new TextDecoder().decode(obj.data);
+      const splitIdx = text.indexOf('\n\n');
+      const headerPart = splitIdx !== -1 ? text.slice(0, splitIdx) : text;
+      const messagePart = splitIdx !== -1 ? text.slice(splitIdx + 2).trim() : '';
+
+      const lines = headerPart.split('\n');
+      let tree = null;
+      const parents = [];
+      for (const line of lines) {
+        if (line.startsWith('tree ')) tree = line.slice(5).trim();
+        else if (line.startsWith('parent ')) parents.push(line.slice(7).trim());
+      }
+      if (!tree) throw new Error(`No se encontró el árbol (tree) para el commit ${commitOid}`);
+      const info = { oid: commitOid, tree, parents, message: messagePart };
+      commitCache.set(commitOid, info);
+      return info;
+    }
+
+    async function walkBackCommits(startOid, steps, branchLabel) {
+      let currOid = startOid;
+      for (let i = 0; i < steps; i++) {
+        const info = await getCommitInfo(currOid);
+        if (!info.parents || info.parents.length === 0) {
+          throw new Error(`La rama "${branchLabel}" no tiene ${steps} commits hacia atrás (se detuvo tras ${i} paso(s)).`);
+        }
+        currOid = info.parents[0];
+      }
+      return currOid;
+    }
+
+    async function collectAncestorsWithDepth(startOid, maxSteps = 5000) {
+      const distMap = new Map([[startOid, 0]]);
+      const queue = [{ oid: startOid, d: 0 }];
+      let steps = 0;
+      while (queue.length > 0 && steps < maxSteps) {
+        const { oid, d } = queue.shift();
+        steps++;
+        try {
+          const { parents } = await getCommitInfo(oid);
+          for (const p of parents) {
+            const nextD = d + 1;
+            if (!distMap.has(p) || nextD < distMap.get(p)) {
+              distMap.set(p, nextD);
+              queue.push({ oid: p, d: nextD });
+            }
+          }
+        } catch (e) {}
+      }
+      return distMap;
+    }
+
+    async function findMergeBase(oidA, oidB) {
+      const distA = await collectAncestorsWithDepth(oidA, 5000);
+      const distB = await collectAncestorsWithDepth(oidB, 5000);
+
+      let bestOid = null;
+      let bestScore = Infinity;
+
+      for (const [oid, dA] of distA.entries()) {
+        if (distB.has(oid)) {
+          const dB = distB.get(oid);
+          const score = dA + dB;
+          if (score < bestScore) {
+            bestScore = score;
+            bestOid = oid;
+          }
+        }
+      }
+
+      return bestOid;
+    }
+
+    async function getCommitsInRange(stopOid, targetOid) {
+      const baseAncestors = await collectAncestorsWithDepth(stopOid, 5000);
+      const commits = [];
+      const visited = new Set(baseAncestors.keys());
+      const queue = [targetOid];
+      let limit = 0;
+      while (queue.length > 0 && limit < 1000) {
+        const curr = queue.shift();
+        if (visited.has(curr)) continue;
+        visited.add(curr);
+        limit++;
+        try {
+          const info = await getCommitInfo(curr);
+          commits.push(info);
+          for (const p of info.parents) {
+            if (!visited.has(p)) queue.push(p);
+          }
+        } catch (e) {}
+      }
+      return commits;
+    }
+
+    // =========================================================================
+    // LECTURA Y COMPARACIÓN RÁPIDA DE ÁRBOLES (SALTA CARPETAS IDÉNTICAS)
+    // =========================================================================
+    async function getTreeEntries(treeOid) {
+      if (!treeOid) return new Map();
+      if (rawTreeCache.has(treeOid)) return rawTreeCache.get(treeOid);
+
+      const obj = await readGitObject(treeOid);
+      const buf = obj.data;
+      const entries = new Map(); // name -> { mode, oid }
+      let pos = 0;
+      const decoder = new TextDecoder();
+
+      while (pos < buf.length) {
+        const spaceIdx = buf.indexOf(32, pos);
+        const mode = decoder.decode(buf.slice(pos, spaceIdx));
+        const nullIdx = buf.indexOf(0, spaceIdx + 1);
+        const name = decoder.decode(buf.slice(spaceIdx + 1, nullIdx));
+        let hex = '';
+        for (let i = 0; i < 20; i++) {
+          hex += buf[nullIdx + 1 + i].toString(16).padStart(2, '0');
+        }
+        pos = nullIdx + 21;
+        entries.set(name, { mode, oid: hex });
+      }
+
+      rawTreeCache.set(treeOid, entries);
+      return entries;
+    }
+
+    // Compara dos árboles recursivamente ignorando por completo subcarpetas con mismo SHA-1
+    async function diffTreesFast(treeOidA, treeOidB, prefix = '', changesOut = []) {
+      if (treeOidA === treeOidB) return changesOut;
+
+      const entriesA = await getTreeEntries(treeOidA);
+      const entriesB = await getTreeEntries(treeOidB);
+      const allNames = new Set([...entriesA.keys(), ...entriesB.keys()]);
+
+      for (const name of allNames) {
+        const entA = entriesA.get(name);
+        const entB = entriesB.get(name);
+
+        if (entA && entB && entA.oid === entB.oid) continue; // Idénticos -> 0 ms
+
+        const fullPath = prefix ? `${prefix}/${name}` : name;
+        const isDirA = entA && entA.mode === '40000';
+        const isDirB = entB && entB.mode === '40000';
+
+        if (isDirA || isDirB) {
+          await diffTreesFast(
+            isDirA ? entA.oid : null,
+            isDirB ? entB.oid : null,
+            fullPath,
+            changesOut
+          );
+        } else {
+          changesOut.push({
+            filepath: fullPath,
+            oidA: entA ? entA.oid : null,
+            oidB: entB ? entB.oid : null
+          });
+        }
+      }
+      return changesOut;
+    }
+
+    // =========================================================================
+    // ACTIVACIÓN DE REPOSITORIO
+    // =========================================================================
+    async function activateRepository(repoObj) {
+      activeRepoSource = repoObj;
+      activeRepoName.textContent = repoObj.name;
+      statusMsg.textContent = `Cargando ramas de "${repoObj.name}"...`;
+
+      objectCache.clear();
+      commitCache.clear();
+      rawTreeCache.clear();
+      outputDiv.innerHTML = '';
+      lastComparedFiles = [];
+      statSummaryBox.classList.remove('active');
+      statSummaryBox.classList.add('collapsed');
+      statSummaryToggle.textContent = '[▶ Maximizar]';
+      statSummaryBody.innerHTML = '';
+      btnExportReport.disabled = true;
+      hideProgress();
+
+      refsMap = await loadAllRefs();
+      packIndexes = await loadPackfiles();
+
+      const items = [];
+      const cleanToFull = {};
+
+      if (refsMap['HEAD']) {
+        items.push({ name: 'HEAD', type: 'HEAD' });
+        cleanToFull['HEAD'] = refsMap['HEAD'];
+      }
+
+      const localRefs = {};
+      const remoteRefs = {};
+
+      for (const fullRef of Object.keys(refsMap).sort()) {
+        if (fullRef.startsWith('refs/heads/')) {
+          const shortName = fullRef.replace('refs/heads/', '');
+          items.push({ name: shortName, type: 'local', fullRef });
+          localRefs[shortName] = refsMap[fullRef];
+          if (!cleanToFull[shortName]) cleanToFull[shortName] = refsMap[fullRef];
+        } else if (fullRef.startsWith('refs/remotes/')) {
+          const shortName = fullRef.replace('refs/remotes/', '');
+          items.push({ name: shortName, type: 'remota', fullRef });
+          remoteRefs[shortName] = refsMap[fullRef];
+          cleanToFull[shortName] = refsMap[fullRef];
+        }
+      }
+
+      window.__branchSources = { local: localRefs, remote: remoteRefs };
+
+      refsMap = cleanToFull;
+      allBranchItems = items;
+
+      baseTypeSelect.value = 'remote';
+      targetTypeSelect.value = 'remote';
+      baseInput.value = '';
+      targetInput.value = '';
+      baseBackInput.value = '0';
+      targetBackInput.value = '0';
+
+      baseTypeSelect.disabled = false;
+      targetTypeSelect.disabled = false;
+      baseInput.disabled = false;
+      targetInput.disabled = false;
+      baseBackInput.disabled = false;
+      targetBackInput.disabled = false;
+      fileFilterInput.disabled = false;
+      wordFilterInput.disabled = false;
+      btnCompare.disabled = false;
+
+      updateCommandViewer();
+      statusMsg.textContent = t('repoReadyStatus')(repoObj.name, items.length);
+    }
+
+    function populateRepoSelector(reposList) {
+      detectedRepos = reposList;
+      if (reposList.length > 1) {
+        repoSelector.innerHTML = '';
+        reposList.forEach((r, idx) => {
+          repoSelector.add(new Option(`📁 ${r.name}`, idx));
+        });
+        multiRepoContainer.style.display = 'block';
+      } else {
+        multiRepoContainer.style.display = 'none';
+      }
+    }
+
+    repoSelector.addEventListener('change', async () => {
+      const idx = parseInt(repoSelector.value, 10);
+      if (!isNaN(idx) && detectedRepos[idx]) {
+        await activateRepository(detectedRepos[idx]);
+      }
+    });
+
+    // =========================================================================
+    // BOTÓN EXPLORAR REPOSITORIO
+    // =========================================================================
+    btnSelectRepo.addEventListener('click', async () => {
+      if (typeof window.showDirectoryPicker === 'function') {
+        try {
+          const dirHandle = await window.showDirectoryPicker();
+          statusMsg.textContent = `Buscando repositorios en "${dirHandle.name}"...`;
+
+          const found = [];
+          try {
+            const gitHandle = await dirHandle.getDirectoryHandle('.git');
+            found.push({ name: dirHandle.name, type: 'fs', gitDirHandle: gitHandle });
+          } catch {
+            for await (const [subName, subHandle] of dirHandle.entries()) {
+              if (subHandle.kind === 'directory' && !subName.startsWith('.')) {
+                try {
+                  const subGit = await subHandle.getDirectoryHandle('.git');
+                  found.push({ name: subName, type: 'fs', gitDirHandle: subGit });
+                } catch {}
+              }
+            }
+          }
+
+          if (found.length === 0) {
+            throw new Error(`No se encontró ningún repositorio Git (.git) dentro de "${dirHandle.name}".`);
+          }
+
+          populateRepoSelector(found);
+          await activateRepository(found[0]);
+          return;
+        } catch (err) {
+          if (err && err.name === 'AbortError') return;
+        }
+      }
+
+      fallbackDirInput.value = '';
+      fallbackDirInput.click();
+    });
+
+    fallbackDirInput.addEventListener('change', async (e) => {
+      const files = Array.from(e.target.files || []);
+      if (files.length === 0) return;
+
+      statusMsg.textContent = `Procesando archivos seleccionados (${files.length} archivos)...`;
+
+      try {
+        const reposMap = new Map();
+        for (const file of files) {
+          const rel = file.webkitRelativePath;
+          const gitMarkerIdx = rel.indexOf('/.git/');
+          if (gitMarkerIdx === -1) continue;
+
+          const repoFullPath = rel.slice(0, gitMarkerIdx);
+          const repoName = repoFullPath.split('/').pop() || repoFullPath;
+          const insideGitPath = rel.slice(gitMarkerIdx + '/.git/'.length);
+
+          if (!reposMap.has(repoName)) reposMap.set(repoName, new Map());
+          reposMap.get(repoName).set(insideGitPath, file);
+        }
+
+        if (reposMap.size === 0) {
+          throw new Error('No se encontró ninguna carpeta .git en el directorio seleccionado.');
+        }
+
+        const found = [];
+        for (const [name, fileMap] of reposMap.entries()) {
+          found.push({ name, type: 'filelist', fileMap });
+        }
+
+        populateRepoSelector(found);
+        await activateRepository(found[0]);
+      } catch (err) {
+        statusMsg.textContent = `❌ Error: ${err?.message || String(err)}`;
+      }
+    });
+
+    // =========================================================================
+    // COMPARACIÓN DE RAMAS OPTIMIZADA CON BARRA DE PROGRESO
+    // =========================================================================
+    btnCompare.addEventListener('click', async () => {
+      const baseName = baseInput.value.trim();
+      const targetName = targetInput.value.trim();
+      const baseBack = Math.max(0, parseInt(baseBackInput.value, 10) || 0);
+      const targetBack = Math.max(0, parseInt(targetBackInput.value, 10) || 0);
+      const context = Math.max(0, parseInt(document.getElementById('contextLines').value, 10) || 5);
+
+      updateCommandViewer();
+
+      if (!baseName || !targetName) {
+        statusMsg.textContent = '⚠️ Debes seleccionar o escribir tanto la Rama Base como la Rama Destino antes de comparar.';
+        return;
+      }
+
+      const baseLabel = baseBack > 0 ? `${baseName}~${baseBack}` : baseName;
+      const targetLabel = targetBack > 0 ? `${targetName}~${targetBack}` : targetName;
+
+      btnCompare.disabled = true;
+      outputDiv.innerHTML = '';
+      lastComparedFiles = [];
+      statSummaryBox.classList.remove('active');
+      statSummaryBox.classList.add('collapsed');
+      statSummaryToggle.textContent = '[▶ Maximizar]';
+      statSummaryBody.innerHTML = '';
+      btnExportReport.disabled = true;
+
+      try {
+        updateProgress(5, `Resolviendo referencias en orden inverso (${targetLabel} como base vs ${baseLabel})...`);
+        await yieldUI();
+
+        const srcStore = window.__branchSources || { local: refsMap, remote: refsMap };
+        const basePool = baseTypeSelect.value === 'local' ? srcStore.local : srcStore.remote;
+        const targetPool = targetTypeSelect.value === 'local' ? srcStore.local : srcStore.remote;
+
+        const rawBaseOid = basePool[baseName] || refsMap[baseName];
+        const rawTargetOid = targetPool[targetName] || refsMap[targetName];
+        if (!rawBaseOid) throw new Error(`La rama "${baseName}" no existe en ${baseTypeSelect.value === 'local' ? 'Local Branch' : 'Remote Branch'}.`);
+        if (!rawTargetOid) throw new Error(`La rama "${targetName}" no existe en ${targetTypeSelect.value === 'local' ? 'Local Branch' : 'Remote Branch'}.`);
+
+        // Orden inverso: compare actúa como referencia base y base actúa como destino
+        const resolvedCompareRefOid = await walkBackCommits(rawTargetOid, targetBack, targetLabel);
+        const resolvedBaseTargetOid = await walkBackCommits(rawBaseOid, baseBack, baseLabel);
+
+        if (resolvedCompareRefOid === resolvedBaseTargetOid) {
+          hideProgress();
+          statusMsg.textContent = `ℹ️ Ambos puntos (${targetLabel} y ${baseLabel}) apuntan exactamente al mismo commit (${resolvedCompareRefOid.slice(0, 7)}).`;
+          btnCompare.disabled = false;
+          return;
+        }
+
+        updateProgress(15, 'Buscando ancestro común entre ambas ramas...');
+        await yieldUI();
+
+        let compareStartOid = resolvedCompareRefOid;
+        let useTwoDots = (baseName === targetName && baseTypeSelect.value === targetTypeSelect.value);
+
+        if (!useTwoDots) {
+          const mbOid = await findMergeBase(resolvedCompareRefOid, resolvedBaseTargetOid);
+          if (!mbOid || mbOid === resolvedBaseTargetOid) {
+            compareStartOid = resolvedCompareRefOid;
+            useTwoDots = true;
+          } else {
+            compareStartOid = mbOid;
+            useTwoDots = false;
+          }
+        }
+
+        cmdViewer.textContent = formatGitCmd(context, targetLabel, baseLabel, useTwoDots, useTwoDots);
+        cmdStatViewer.textContent = formatStatCmd(targetLabel, baseLabel, useTwoDots, useTwoDots);
+
+        updateProgress(25, 'Comparando árboles de carpetas (ignorando directorios sin cambios)...');
+        await yieldUI();
+
+        const startCommit = await getCommitInfo(compareStartOid);
+        const endCommit = await getCommitInfo(resolvedBaseTargetOid);
+
+        // Comparación inversa: desde compare (como base) hacia base (como destino)
+        const changedEntries = await diffTreesFast(startCommit.tree, endCommit.tree);
+        changedEntries.sort((a, b) => a.filepath.localeCompare(b.filepath));
+
+        if (changedEntries.length === 0) {
+          updateProgress(100, 'Comparación completada');
+          setTimeout(hideProgress, 600);
+          statusMsg.textContent = `ℹ️ No hay diferencias de código entre ${targetLabel} y ${baseLabel}.`;
+          btnCompare.disabled = false;
+          return;
+        }
+
+        updateProgress(35, `Analizando commits asociados a ${changedEntries.length} archivo(s) modificado(s)...`);
+        await yieldUI();
+
+        const commitsList = await getCommitsInRange(compareStartOid, resolvedBaseTargetOid);
+        const fileCommitsMap = {};
+        const changedSet = new Set(changedEntries.map(e => e.filepath));
+
+        for (let cIdx = 0; cIdx < commitsList.length; cIdx++) {
+          const cInfo = commitsList[cIdx];
+          if (cIdx % 10 === 0) {
+            const pct = 35 + (cIdx / Math.max(1, commitsList.length)) * 20;
+            updateProgress(pct, `Revisando historial de commits (${cIdx + 1}/${commitsList.length})...`);
+            await yieldUI();
+          }
+
+          const parentTree = (cInfo.parents.length > 0)
+            ? (await getCommitInfo(cInfo.parents[0])).tree
+            : null;
+
+          const commitDiffs = await diffTreesFast(parentTree, cInfo.tree);
+          for (const d of commitDiffs) {
+            if (changedSet.has(d.filepath)) {
+              if (!fileCommitsMap[d.filepath]) fileCommitsMap[d.filepath] = [];
+              fileCommitsMap[d.filepath].push({
+                hash: cInfo.oid.slice(0, 7),
+                message: cInfo.message
+              });
+            }
+          }
+        }
+
+        for (let i = 0; i < changedEntries.length; i++) {
+          const { filepath, oidA, oidB } = changedEntries[i];
+          if (i % 3 === 0 || i === changedEntries.length - 1) {
+            const pct = 55 + ((i + 1) / changedEntries.length) * 45;
+            updateProgress(pct, `Calculando diff inverso (${i + 1}/${changedEntries.length}): ${filepath}`);
+            await yieldUI();
+          }
+
+          let textA = '';
+          let textB = '';
+          let changeType = 'modified';
+
+          if (!oidA && oidB) changeType = 'added';
+          else if (oidA && !oidB) changeType = 'deleted';
+
+          if (oidA) {
+            const objA = await readGitObject(oidA);
+            textA = new TextDecoder().decode(objA.data);
+          }
+          if (oidB) {
+            const objB = await readGitObject(oidB);
+            textB = new TextDecoder().decode(objB.data);
+          }
+
+          if (textA.includes('\u0000') || textB.includes('\u0000')) continue;
+
+          const patch = window.Diff.createPatch(filepath, textA, textB, '', '', { context });
+          const lines = patch.split('\n').slice(4);
+          if (lines.length === 0 || (lines.length === 1 && lines[0] === '')) continue;
+
+          lastComparedFiles.push({
+            filepath,
+            changeType,
+            textA,
+            textB,
+            lines,
+            commits: fileCommitsMap[filepath] || []
+          });
+        }
+
+        updateProgress(100, '¡Comparación finalizada!');
+        setTimeout(hideProgress, 800);
+        applyFiltersAndRender(targetLabel, baseLabel);
+
+      } catch (err) {
+        hideProgress();
+        statusMsg.textContent = `❌ Error al comparar: ${err?.message || String(err)}`;
+      } finally {
+        btnCompare.disabled = false;
+      }
+    });
+
+    function escapeHtml(str) {
+      return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    function highlightMatch(text, query) {
+      const safeText = escapeHtml(text);
+      if (!query) return safeText;
+      const escapedQuery = query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const regex = new RegExp(`(${escapedQuery})`, 'gi');
+      return safeText.replace(regex, '<mark class="hl">$1</mark>');
+    }
+
+    function countTextLines(txt) {
+      if (!txt) return 0;
+      const normalized = txt.endsWith('\n') ? txt.slice(0, -1) : txt;
+      return normalized.length === 0 ? 0 : normalized.split('\n').length;
+    }
+
+    function renderStatSummary(items) {
+      if (!items || items.length === 0) {
+        statSummaryBox.classList.remove('active');
+        statSummaryBody.innerHTML = '';
+        return;
+      }
+
+      const actionOrder = { deleted: 0, added: 1, modified: 2 };
+      const actionLabelMap = { deleted: 'deleted', added: 'created', modified: 'updated' };
+      const actionBadgeClass = { deleted: 'status-deleted', added: 'status-added', modified: 'status-modified' };
+
+      const sortedItems = [...items].sort((a, b) => {
+        const orderA = actionOrder[a.changeType] ?? 99;
+        const orderB = actionOrder[b.changeType] ?? 99;
+        if (orderA !== orderB) return orderA - orderB;
+        return a.filepath.localeCompare(b.filepath);
+      });
+
+      const statRows = sortedItems.map(item => {
+        let adds = 0;
+        let dels = 0;
+        for (const line of item.lines) {
+          if (line.startsWith('+')) adds++;
+          else if (line.startsWith('-')) dels++;
+        }
+        if (item.changeType === 'deleted' && dels === 0 && item.textA) {
+          dels = countTextLines(item.textA);
+        }
+        if (item.changeType === 'added' && adds === 0 && item.textB) {
+          adds = countTextLines(item.textB);
+        }
+        const total = adds + dels;
+        const commitsSummary = (item.commits && item.commits.length > 0)
+          ? item.commits.map(c => `[${c.hash}] ${c.message.split('\n')[0]}`).join(' | ')
+          : '';
+        return {
+          filepath: item.filepath,
+          changeType: item.changeType,
+          action: actionLabelMap[item.changeType] || 'updated',
+          badgeClass: actionBadgeClass[item.changeType] || 'status-modified',
+          adds,
+          dels,
+          total,
+          commitsSummary
+        };
+      });
+
+      const maxTotal = Math.max(...statRows.map(r => r.total), 1);
+      const barWidth = 28;
+
+      let totalIns = 0;
+      let totalDel = 0;
+      const rowsHtml = [];
+
+      for (const r of statRows) {
+        totalIns += r.adds;
+        totalDel += r.dels;
+        const scaledTotal = r.total > 0 ? Math.max(1, Math.round((r.total / maxTotal) * barWidth)) : 0;
+        const plusLen = r.total > 0 ? Math.round((r.adds / r.total) * scaledTotal) : 0;
+        const minusLen = Math.max(0, scaledTotal - plusLen);
+        const plusBar = '<span class="stat-add">' + '+'.repeat(plusLen) + '</span>';
+        const minusBar = '<span class="stat-del">' + '-'.repeat(minusLen) + '</span>';
+
+        rowsHtml.push(`
+          <tr>
+            <td><span class="file-status-tag ${r.badgeClass}">${r.action}</span></td>
+            <td class="stat-num">${r.total}</td>
+            <td>${escapeHtml(r.filepath)}</td>
+            <td>${plusBar}${minusBar}</td>
+            <td style="color: #8b949e;">${escapeHtml(r.commitsSummary)}</td>
+          </tr>
+        `);
+      }
+
+      statSummaryBody.innerHTML = `
+        <table class="stat-table">
+          <thead>
+            <tr>
+              <th>action</th>
+              <th style="text-align: right;">total_lines</th>
+              <th>file_name</th>
+              <th>diff</th>
+              <th>commits</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${rowsHtml.join('')}
+          </tbody>
+        </table>
+        <div class="stat-footer">
+          ${t('filesChangedFooter')(statRows.length, totalIns, totalDel)}
+        </div>
+      `;
+      statSummaryBox.classList.add('active');
+    }
+
+    let lastBaseLabel = '';
+    let lastTargetLabel = '';
+
+    function applyFiltersAndRender(baseLabel = lastBaseLabel, targetLabel = lastTargetLabel) {
+      if (baseLabel) lastBaseLabel = baseLabel;
+      if (targetLabel) lastTargetLabel = targetLabel;
+      outputDiv.innerHTML = '';
+      if (lastComparedFiles.length === 0) {
+        statSummaryBox.classList.remove('active');
+        btnExportReport.disabled = true;
+        statusMsg.textContent = t('noDiffsStatus');
+        return;
+      }
+      btnExportReport.disabled = false;
+
+      const rawFileQuery = fileFilterInput.value.trim().toLowerCase();
+      const rawWordQuery = wordFilterInput.value.trim();
+      const wordQueryLower = rawWordQuery.toLowerCase();
+
+      const shownItems = [];
+
+      for (const item of lastComparedFiles) {
+        const lowerPath = item.filepath.toLowerCase();
+        const fileNameOnly = lowerPath.split('/').pop();
+
+        if (rawFileQuery) {
+          const matchesEnd = lowerPath.endsWith(rawFileQuery) || fileNameOnly.endsWith(rawFileQuery);
+          const matchesPartial = lowerPath.includes(rawFileQuery);
+          if (!matchesEnd && !matchesPartial) continue;
+        }
+
+        let matchedInContent = false;
+        if (wordQueryLower) {
+          const inCommits = item.commits.some(c => c.message.toLowerCase().includes(wordQueryLower));
+          const inDiffLines = item.lines.some(l => l.toLowerCase().includes(wordQueryLower));
+          const inFullFiles = item.textA.toLowerCase().includes(wordQueryLower) || item.textB.toLowerCase().includes(wordQueryLower);
+
+          if (!inCommits && !inDiffLines && !inFullFiles) continue;
+          matchedInContent = inDiffLines || inFullFiles;
+        }
+
+        shownItems.push(item);
+        renderFileBlock(item, rawWordQuery, matchedInContent);
+      }
+
+      renderStatSummary(shownItems);
+
+      const rangeNote = (baseLabel && targetLabel) ? ` (${baseLabel} → ${targetLabel})` : '';
+      statusMsg.textContent = t('showingStatus')(shownItems.length, lastComparedFiles.length, rangeNote);
+    }
+
+    function parseDiffRowsWithLineNumbers(lines) {
+      let oldLine = 0;
+      let newLine = 0;
+      const parsed = [];
+
+      for (const rawLine of lines) {
+        const hunkMatch = rawLine.match(/^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/);
+        if (hunkMatch) {
+          oldLine = parseInt(hunkMatch[1], 10);
+          newLine = parseInt(hunkMatch[2], 10);
+          parsed.push({
+            kind: 'hunk',
+            oldNum: '...',
+            newNum: '...',
+            text: rawLine,
+            isUpdated: false
+          });
+          continue;
+        }
+
+        if (rawLine.startsWith('\\ No newline at end of file')) {
+          parsed.push({
+            kind: 'ctx',
+            oldNum: '',
+            newNum: '',
+            text: rawLine,
+            isUpdated: false
+          });
+          continue;
+        }
+
+        if (rawLine.startsWith('+')) {
+          parsed.push({
+            kind: 'add',
+            oldNum: '',
+            newNum: String(newLine),
+            text: rawLine,
+            isUpdated: false
+          });
+          newLine++;
+        } else if (rawLine.startsWith('-')) {
+          parsed.push({
+            kind: 'del',
+            oldNum: String(oldLine),
+            newNum: '',
+            text: rawLine,
+            isUpdated: false
+          });
+          oldLine++;
+        } else {
+          parsed.push({
+            kind: 'ctx',
+            oldNum: oldLine > 0 ? String(oldLine) : '',
+            newNum: newLine > 0 ? String(newLine) : '',
+            text: rawLine,
+            isUpdated: false
+          });
+          if (oldLine > 0) oldLine++;
+          if (newLine > 0) newLine++;
+        }
+      }
+
+      // Detectar bloques de actualización (líneas '-' inmediatamente seguidas de líneas '+')
+      let i = 0;
+      while (i < parsed.length) {
+        if (parsed[i].kind === 'del') {
+          let delEnd = i;
+          while (delEnd < parsed.length && parsed[delEnd].kind === 'del') delEnd++;
+          let addEnd = delEnd;
+          while (addEnd < parsed.length && parsed[addEnd].kind === 'add') addEnd++;
+
+          if (addEnd > delEnd) {
+            for (let k = i; k < addEnd; k++) {
+              parsed[k].isUpdated = true;
+            }
+          }
+          i = addEnd;
+        } else {
+          i++;
+        }
+      }
+
+      return parsed;
+    }
+
+    function renderFileBlock(item, wordQuery, autoExpandForContentMatch) {
+      const { filepath, changeType, lines, commits } = item;
+      const block = document.createElement('div');
+      const startCollapsed = !autoExpandForContentMatch;
+      block.className = startCollapsed ? 'file-block collapsed' : 'file-block';
+
+      const parsedRows = parseDiffRowsWithLineNumbers(lines);
+
+      let addedCount = 0;
+      let removedCount = 0;
+      let updatedCount = 0;
+
+      const formattedLines = parsedRows.map(row => {
+        if (row.kind === 'add') addedCount++;
+        if (row.kind === 'del') removedCount++;
+        if (row.isUpdated) updatedCount++;
+
+        const highlighted = highlightMatch(row.text, wordQuery);
+        let rowClass = 'line-ctx';
+        if (row.kind === 'add') rowClass = 'line-add';
+        else if (row.kind === 'del') rowClass = 'line-del';
+        else if (row.kind === 'hunk') rowClass = 'line-hunk';
+
+        return `<div class="diff-row ${rowClass}" data-kind="${row.kind}" data-updated="${row.isUpdated ? '1' : '0'}"><span class="line-nums" title="Línea anterior | Línea nueva"><span class="ln-old">${row.oldNum}</span><span class="ln-new">${row.newNum}</span></span><span class="line-code">${highlighted}</span></div>`;
+      }).join('');
+
+      let statusBadgeHtml = '';
+      if (changeType === 'added') statusBadgeHtml = `<span class="file-status-tag status-added">${escapeHtml(t('badgeAdded'))}</span>`;
+      else if (changeType === 'deleted') statusBadgeHtml = `<span class="file-status-tag status-deleted">${escapeHtml(t('badgeDeleted'))}</span>`;
+      else statusBadgeHtml = `<span class="file-status-tag status-modified">${escapeHtml(t('badgeModified'))}</span>`;
+
+      let commitsHtml = '';
+      if (commits && commits.length > 0) {
+        const itemsHtml = commits.map(c => {
+          const firstLine = c.message.split('\n')[0];
+          return `<div class="commit-item"><span class="commit-hash">[${c.hash}]</span>${highlightMatch(firstLine, wordQuery)}</div>`;
+        }).join('');
+        commitsHtml = `
+          <div class="commit-list">
+            <div class="commit-list-title">${escapeHtml(t('commitsInFile'))}</div>
+            ${itemsHtml}
+          </div>
+        `;
+      }
+
+      block.innerHTML = `
+        <div class="orange-bar">====================================================================</div>
+        <div class="file-header" title="${escapeHtml(t('fileHeaderTitle'))}">
+          <div class="dash-line">--------------------------------------------</div>
+          <div class="file-title-row">
+            <div class="file-name-group">
+              <strong>${escapeHtml(filepath)}</strong>
+              ${statusBadgeHtml}
+            </div>
+            <div class="right-meta">
+              <div class="badge-stats">
+                <span class="stat-add">+${addedCount}</span>
+                <span class="stat-del">-${removedCount}</span>
+              </div>
+              <span class="state-label">${startCollapsed ? t('maximize') : t('minimize')}</span>
+            </div>
+          </div>
+          <div class="dash-line">---------------------------------------------</div>
+        </div>
+        ${commitsHtml}
+        <div class="accordion-body">
+          <div class="file-toolbar">
+            <div class="file-filter-btns">
+              <button type="button" class="ft-btn mode-btn active" data-mode="all">${escapeHtml(t('viewAll'))}</button>
+              <button type="button" class="ft-btn ctx-btn active" title="${escapeHtml(t('contextBtnTitle'))}">${escapeHtml(t('contextBtn'))}</button>
+              <button type="button" class="ft-btn mode-btn" data-mode="updated">${escapeHtml(t('updatedBtn'))} (${updatedCount})</button>
+              <button type="button" class="ft-btn mode-btn" data-mode="added">${escapeHtml(t('addedBtn'))} (+${addedCount})</button>
+              <button type="button" class="ft-btn mode-btn" data-mode="deleted">${escapeHtml(t('deletedBtn'))} (-${removedCount})</button>
+            </div>
+          </div>
+          <div class="diff-content">${formattedLines}</div>
+        </div>
+        <div class="orange-bar">====================================================================</div>
+      `;
+
+      const header = block.querySelector('.file-header');
+      const stateLabel = block.querySelector('.state-label');
+      header.addEventListener('click', () => {
+        const isCollapsed = block.classList.toggle('collapsed');
+        stateLabel.textContent = isCollapsed ? t('maximize') : t('minimize');
+      });
+
+      // Lógica de interruptor (toggle) independiente por botón para activar/desactivar su contenido
+      let showContext = true;
+      let showUpdated = true;
+      let showAdded = true;
+      let showDeleted = true;
+
+      const allBtn = block.querySelector('.mode-btn[data-mode="all"]');
+      const ctxBtn = block.querySelector('.ctx-btn');
+      const updBtn = block.querySelector('.mode-btn[data-mode="updated"]');
+      const addBtn = block.querySelector('.mode-btn[data-mode="added"]');
+      const delBtn = block.querySelector('.mode-btn[data-mode="deleted"]');
+      const diffRows = block.querySelectorAll('.diff-row');
+
+      function syncButtonStates() {
+        ctxBtn.classList.toggle('active', showContext);
+        updBtn.classList.toggle('active', showUpdated);
+        addBtn.classList.toggle('active', showAdded);
+        delBtn.classList.toggle('active', showDeleted);
+        const allActive = showContext && showUpdated && showAdded && showDeleted;
+        allBtn.classList.toggle('active', allActive);
+      }
+
+      function applyPerFileDiffFilter() {
+        syncButtonStates();
+        const anyContentEnabled = showContext || showUpdated || showAdded || showDeleted;
+
+        diffRows.forEach(row => {
+          const kind = row.dataset.kind;
+          const isUpdated = row.dataset.updated === '1';
+
+          if (kind === 'hunk') {
+            row.classList.toggle('hidden-by-filter', !anyContentEnabled);
+            return;
+          }
+          if (kind === 'ctx') {
+            row.classList.toggle('hidden-by-filter', !showContext);
+            return;
+          }
+          if (kind === 'add') {
+            const visible = showAdded || (isUpdated && showUpdated);
+            row.classList.toggle('hidden-by-filter', !visible);
+            return;
+          }
+          if (kind === 'del') {
+            const visible = showDeleted || (isUpdated && showUpdated);
+            row.classList.toggle('hidden-by-filter', !visible);
+            return;
+          }
+        });
+      }
+
+      allBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const allActive = showContext && showUpdated && showAdded && showDeleted;
+        const nextState = !allActive;
+        showContext = nextState;
+        showUpdated = nextState;
+        showAdded = nextState;
+        showDeleted = nextState;
+        applyPerFileDiffFilter();
+      });
+
+      ctxBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        showContext = !showContext;
+        applyPerFileDiffFilter();
+      });
+
+      updBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        showUpdated = !showUpdated;
+        applyPerFileDiffFilter();
+      });
+
+      addBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        showAdded = !showAdded;
+        applyPerFileDiffFilter();
+      });
+
+      delBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        showDeleted = !showDeleted;
+        applyPerFileDiffFilter();
+      });
+
+      outputDiv.appendChild(block);
+    }
+
+
+
+    btnExportReport.addEventListener('click', () => {
+      if (!lastComparedFiles || lastComparedFiles.length === 0) return;
+
+      const repoName = activeRepoName.textContent || 'repo';
+      const baseLbl = lastBaseLabel || baseInput.value.trim() || 'base';
+      const targetLbl = lastTargetLabel || targetInput.value.trim() || 'compare';
+      const timestamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+      const safeRepo = repoName.replace(/[^a-zA-Z0-9_-]/g, '_');
+      const safeBase = baseLbl.replace(/[^a-zA-Z0-9_-]/g, '_');
+      const safeTarget = targetLbl.replace(/[^a-zA-Z0-9_-]/g, '_');
+      const fileName = `git-diff-report_${safeRepo}_${safeBase}_vs_${safeTarget}_${timestamp}.html`;
+
+      const styleTagContent = document.querySelector('style').innerHTML;
+      const cmd1 = escapeHtml(cmdViewer.textContent);
+      const cmd2 = escapeHtml(cmdStatViewer.textContent);
+      const statusHtml = escapeHtml(statusMsg.textContent);
+      const summaryHtml = statSummaryBody.innerHTML;
+      const filesOutputHtml = outputDiv.innerHTML;
+
+      const reportDoc = `<!DOCTYPE html>
+<html lang="${t('htmlLang')}">
+<head>
+  <meta charset="UTF-8">
+  <title>Git Diff Report - ${escapeHtml(repoName)} (${escapeHtml(baseLbl)} → ${escapeHtml(targetLbl)})</title>
+  <style>
+${styleTagContent}
+    .report-header {
+      background: #161b22;
+      border: 1px solid #30363d;
+      padding: 18px;
+      border-radius: 8px;
+      margin-bottom: 20px;
+    }
+    .report-title {
+      font-size: 18px;
+      font-weight: bold;
+      color: #ff8c00;
+      margin-bottom: 6px;
+    }
+    .report-meta {
+      font-size: 12px;
+      color: #8b949e;
+      margin-bottom: 12px;
+    }
+    .report-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 12px;
+    }
+  </style>
+</head>
+<body>
+  <div class="report-header">
+    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+      <div>
+        <div class="report-title">📊 Git Branch Diff Report — ${escapeHtml(repoName)}</div>
+        <div class="report-meta">base: <b>${escapeHtml(baseLbl)}</b> &nbsp;|&nbsp; compare: <b>${escapeHtml(targetLbl)}</b> &nbsp;|&nbsp; Generated: ${new Date().toLocaleString()}</div>
+      </div>
+      <div class="report-actions">
+        <button type="button" class="ft-btn" id="btnExpandAllReport">▼ Expand All</button>
+        <button type="button" class="ft-btn" id="btnCollapseAllReport">▶ Collapse All</button>
+      </div>
+    </div>
+    <div class="cmd-viewer">${cmd1}</div>
+    <div class="cmd-viewer cmd-viewer-sub">${cmd2}</div>
+    <div class="status">${statusHtml}</div>
+    <div class="stat-summary-box active collapsed" id="reportStatSummaryBox" style="margin-top: 12px;">
+      <div class="stat-summary-header" id="reportStatSummaryHeader" title="${escapeHtml(t('statSummaryHeaderTitle'))}">
+        <span>${escapeHtml(t('statSummaryTitle'))}</span>
+        <span class="state-label" id="reportStatSummaryToggle">${escapeHtml(t('maximize'))}</span>
+      </div>
+      <div class="stat-summary-body">${summaryHtml}</div>
+    </div>
+  </div>
+  <div id="consoleOutput">${filesOutputHtml}</div>
+  <script>
+    const repStatBox = document.getElementById('reportStatSummaryBox');
+    const repStatHeader = document.getElementById('reportStatSummaryHeader');
+    const repStatToggle = document.getElementById('reportStatSummaryToggle');
+    if (repStatHeader && repStatBox && repStatToggle) {
+      repStatHeader.addEventListener('click', () => {
+        const isCollapsed = repStatBox.classList.toggle('collapsed');
+        repStatToggle.textContent = isCollapsed ? '${t('maximize')}' : '${t('minimize')}';
+      });
+    }
+
+    document.querySelectorAll('.file-block').forEach(block => {
+      const header = block.querySelector('.file-header');
+      const stateLabel = block.querySelector('.state-label');
+      if (header && stateLabel) {
+        header.addEventListener('click', () => {
+          const isCollapsed = block.classList.toggle('collapsed');
+          stateLabel.textContent = isCollapsed ? '${t('maximize')}' : '${t('minimize')}';
+        });
+      }
+      let showContext = true, showUpdated = true, showAdded = true, showDeleted = true;
+      const allBtn = block.querySelector('.mode-btn[data-mode="all"]');
+      const ctxBtn = block.querySelector('.ctx-btn');
+      const updBtn = block.querySelector('.mode-btn[data-mode="updated"]');
+      const addBtn = block.querySelector('.mode-btn[data-mode="added"]');
+      const delBtn = block.querySelector('.mode-btn[data-mode="deleted"]');
+      const diffRows = block.querySelectorAll('.diff-row');
+      function updateFilter() {
+        if (ctxBtn) ctxBtn.classList.toggle('active', showContext);
+        if (updBtn) updBtn.classList.toggle('active', showUpdated);
+        if (addBtn) addBtn.classList.toggle('active', showAdded);
+        if (delBtn) delBtn.classList.toggle('active', showDeleted);
+        if (allBtn) allBtn.classList.toggle('active', showContext && showUpdated && showAdded && showDeleted);
+        const anyOn = showContext || showUpdated || showAdded || showDeleted;
+        diffRows.forEach(row => {
+          const kind = row.dataset.kind;
+          const isUpd = row.dataset.updated === '1';
+          if (kind === 'hunk') row.classList.toggle('hidden-by-filter', !anyOn);
+          else if (kind === 'ctx') row.classList.toggle('hidden-by-filter', !showContext);
+          else if (kind === 'add') row.classList.toggle('hidden-by-filter', !(showAdded || (isUpd && showUpdated)));
+          else if (kind === 'del') row.classList.toggle('hidden-by-filter', !(showDeleted || (isUpd && showUpdated)));
+        });
+      }
+      if (allBtn) allBtn.addEventListener('click', e => { e.stopPropagation(); const next = !(showContext && showUpdated && showAdded && showDeleted); showContext = showUpdated = showAdded = showDeleted = next; updateFilter(); });
+      if (ctxBtn) ctxBtn.addEventListener('click', e => { e.stopPropagation(); showContext = !showContext; updateFilter(); });
+      if (updBtn) updBtn.addEventListener('click', e => { e.stopPropagation(); showUpdated = !showUpdated; updateFilter(); });
+      if (addBtn) addBtn.addEventListener('click', e => { e.stopPropagation(); showAdded = !showAdded; updateFilter(); });
+      if (delBtn) delBtn.addEventListener('click', e => { e.stopPropagation(); showDeleted = !showDeleted; updateFilter(); });
+    });
+    document.getElementById('btnExpandAllReport').addEventListener('click', () => {
+      document.querySelectorAll('.file-block').forEach(b => {
+        b.classList.remove('collapsed');
+        const lbl = b.querySelector('.state-label');
+        if (lbl) lbl.textContent = '${t('minimize')}';
+      });
+    });
+    document.getElementById('btnCollapseAllReport').addEventListener('click', () => {
+      document.querySelectorAll('.file-block').forEach(b => {
+        b.classList.add('collapsed');
+        const lbl = b.querySelector('.state-label');
+        if (lbl) lbl.textContent = '${t('maximize')}';
+      });
+    });
+  <\/script>
+</body>
+</html>`;
+
+      const blob = new Blob([reportDoc], { type: 'text/html;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = fileName;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+
+      statusMsg.textContent = t('reportExportedStatus')(fileName);
+    });
+
+    document.getElementById('btnSwapBranches').addEventListener('click', () => {
+      const tmpType = baseTypeSelect.value;
+      baseTypeSelect.value = targetTypeSelect.value;
+      targetTypeSelect.value = tmpType;
+      const tmpBranch = baseInput.value;
+      const tmpBack = baseBackInput.value;
+      baseInput.value = targetInput.value;
+      targetInput.value = tmpBranch;
+      baseBackInput.value = targetBackInput.value;
+      targetBackInput.value = tmpBack;
+      updateCommandViewer();
+    });
+
+    const langSelector = document.getElementById('langSelector');
+    langSelector.addEventListener('change', (e) => {
+      applyLanguage(e.target.value);
+    });
+    applyLanguage('en');
+  </script>
+</body>
+</html>
