@@ -959,6 +959,7 @@
     let allBranchItems = [];
     let packIndexes = [];
     let lastComparedFiles = [];
+    let statActionFilter = 'all';
 
     // CACHÉS EN MEMORIA PARA MÁXIMA VELOCIDAD
     const objectCache = new Map();
@@ -1984,6 +1985,23 @@
       return normalized.length === 0 ? 0 : normalized.split('\n').length;
     }
 
+    function jumpToFileBlock(filepath) {
+      const blocks = Array.from(outputDiv.querySelectorAll('.file-block'));
+      const targetBlock = blocks.find(b => b.dataset.filepath === filepath);
+      if (!targetBlock) return;
+
+      targetBlock.classList.remove('collapsed');
+      const stateLabel = targetBlock.querySelector('.state-label');
+      if (stateLabel) stateLabel.textContent = t('minimize');
+
+      targetBlock.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      const prevOutline = targetBlock.style.outline;
+      targetBlock.style.outline = '2px solid #ff8c00';
+      setTimeout(() => {
+        targetBlock.style.outline = prevOutline || '';
+      }, 1500);
+    }
+
     function renderStatSummary(items) {
       if (!items || items.length === 0) {
         statSummaryBox.classList.remove('active');
@@ -1995,7 +2013,15 @@
       const actionLabelMap = { deleted: 'deleted', added: 'created', modified: 'updated' };
       const actionBadgeClass = { deleted: 'status-deleted', added: 'status-added', modified: 'status-modified' };
 
-      const sortedItems = [...items].sort((a, b) => {
+      const filteredByAction = items.filter(item => {
+        if (statActionFilter === 'all') return true;
+        if (statActionFilter === 'deleted') return item.changeType === 'deleted';
+        if (statActionFilter === 'created') return item.changeType === 'added';
+        if (statActionFilter === 'updated') return item.changeType === 'modified';
+        return true;
+      });
+
+      const sortedItems = [...filteredByAction].sort((a, b) => {
         const orderA = actionOrder[a.changeType] ?? 99;
         const orderB = actionOrder[b.changeType] ?? 99;
         if (orderA !== orderB) return orderA - orderB;
@@ -2048,17 +2074,27 @@
         const minusBar = '<span class="stat-del">' + '-'.repeat(minusLen) + '</span>';
 
         rowsHtml.push(`
-          <tr>
+          <tr class="stat-file-row" data-filepath="${escapeHtml(r.filepath)}" style="cursor: pointer;" title="Click to jump to file diff">
             <td><span class="file-status-tag ${r.badgeClass}">${r.action}</span></td>
             <td class="stat-num">${r.total}</td>
-            <td>${escapeHtml(r.filepath)}</td>
+            <td><a href="javascript:void(0)" class="stat-file-link" style="color: #58a6ff; text-decoration: none; font-weight: bold;">${escapeHtml(r.filepath)}</a></td>
             <td>${plusBar}${minusBar}</td>
             <td style="color: #8b949e;">${escapeHtml(r.commitsSummary)}</td>
           </tr>
         `);
       }
 
+      const deletedCountAll = items.filter(i => i.changeType === 'deleted').length;
+      const createdCountAll = items.filter(i => i.changeType === 'added').length;
+      const updatedCountAll = items.filter(i => i.changeType === 'modified').length;
+
       statSummaryBody.innerHTML = `
+        <div style="display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px;">
+          <button type="button" class="ft-btn stat-filter-btn ${statActionFilter === 'all' ? 'active' : ''}" data-stat-mode="all">All Files (${items.length})</button>
+          <button type="button" class="ft-btn stat-filter-btn ${statActionFilter === 'deleted' ? 'active' : ''}" data-stat-mode="deleted">Deleted (${deletedCountAll})</button>
+          <button type="button" class="ft-btn stat-filter-btn ${statActionFilter === 'created' ? 'active' : ''}" data-stat-mode="created">Created (${createdCountAll})</button>
+          <button type="button" class="ft-btn stat-filter-btn ${statActionFilter === 'updated' ? 'active' : ''}" data-stat-mode="updated">Updated (${updatedCountAll})</button>
+        </div>
         <table class="stat-table">
           <thead>
             <tr>
@@ -2078,6 +2114,22 @@
         </div>
       `;
       statSummaryBox.classList.add('active');
+
+      statSummaryBody.querySelectorAll('.stat-filter-btn').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          statActionFilter = btn.dataset.statMode || 'all';
+          renderStatSummary(items);
+        });
+      });
+
+      statSummaryBody.querySelectorAll('.stat-file-row').forEach(tr => {
+        tr.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const fp = tr.dataset.filepath;
+          if (fp) jumpToFileBlock(fp);
+        });
+      });
     }
 
     let lastBaseLabel = '';
@@ -2221,6 +2273,8 @@
       const block = document.createElement('div');
       const startCollapsed = !autoExpandForContentMatch;
       block.className = startCollapsed ? 'file-block collapsed' : 'file-block';
+      block.dataset.filepath = filepath;
+      block.id = 'file-block-' + encodeURIComponent(filepath);
 
       const parsedRows = parseDiffRowsWithLineNumbers(lines);
 
